@@ -1,7 +1,7 @@
+#include "../../CommonFunctions.h"
 #include "../../Localization/LocalizationDatabase.h"
 #include "../../ModLoader/Mod.h"
 #include "../../ModLoader/ModLoader.h"
-#include "../../CommonFunctions.h"
 #include <gmock/gmock-matchers.h>
 #include <gtest/gtest.h>
 
