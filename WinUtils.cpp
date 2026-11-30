@@ -313,4 +313,61 @@ std::optional<std::filesystem::path> getSteamInstallPath(const std::string& stea
 	return std::nullopt;
 }
 
+namespace
+{
+
+std::optional<std::filesystem::path> GetGOGInstallPathInRegistryView(const std::wstring& registryPath, const DWORD registryViewFlag)
+{
+	wchar_t value[4096];
+	constexpr DWORD fullBufferSize = sizeof(value);
+	for (const auto* valueName: {L"path", L"PATH"})
+	{
+		value[0] = 0;
+		DWORD bufferSize = fullBufferSize;
+		RegGetValue(HKEY_LOCAL_MACHINE,
+			 registryPath.c_str(),
+			 valueName,
+			 RRF_RT_REG_SZ | registryViewFlag,
+			 nullptr,
+			 static_cast<PVOID>(&value),
+			 &bufferSize);
+
+		if (value[0] != 0)
+		{
+			if (auto result = std::wstring(value); result.length() > 2)
+			{
+				return result;
+			}
+		}
+	}
+
+	return std::nullopt;
+}
+
+} // namespace
+
+std::optional<std::filesystem::path> getGOGInstallPath(const std::string& gogID)
+{
+	if (gogID.empty())
+		return std::nullopt;
+
+	const auto registryPath = convertUTF8ToUTF16(R"(SOFTWARE\GOG.com\Games\)" + gogID);
+	if (const auto installPath = GetGOGInstallPathInRegistryView(registryPath, RRF_SUBKEY_WOW6432KEY); installPath)
+	{
+		return installPath;
+	}
+
+	if (const auto installPath = GetGOGInstallPathInRegistryView(registryPath, RRF_SUBKEY_WOW6464KEY); installPath)
+	{
+		return installPath;
+	}
+
+	if (const auto installPath = GetGOGInstallPathInRegistryView(registryPath, 0); installPath)
+	{
+		return installPath;
+	}
+
+	return std::nullopt;
+}
+
 } // namespace commonItems
