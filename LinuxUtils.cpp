@@ -7,9 +7,9 @@
 #include <cstdlib>
 #include <cstring>
 #include <dirent.h>
-#include <fstream>
 #include <fcntl.h>
 #include <filesystem>
+#include <fstream>
 #include <iconv.h>
 #include <iostream>
 #include <set>
@@ -635,10 +635,9 @@ std::string TrimString(const std::string& input)
 std::string ToLower(const std::string& input)
 {
 	std::string lowered = input;
-	std::transform(lowered.begin(),
-		 lowered.end(),
-		 lowered.begin(),
-		 [](const unsigned char character) { return static_cast<char>(std::tolower(character)); });
+	std::transform(lowered.begin(), lowered.end(), lowered.begin(), [](const unsigned char character) {
+		return static_cast<char>(std::tolower(character));
+	});
 	return lowered;
 }
 
@@ -713,8 +712,7 @@ std::optional<fs::path> GetGOGInstallPathInRegistryFile(const fs::path& registry
 	}
 
 	const auto loweredGOGID = ToLower(gogID);
-	const std::set<std::string> targetSections = {
-		 "software\\\\gog.com\\\\games\\\\" + loweredGOGID,
+	const std::set<std::string> targetSections = {"software\\\\gog.com\\\\games\\\\" + loweredGOGID,
 		 "software\\\\wow6432node\\\\gog.com\\\\games\\\\" + loweredGOGID,
 		 "hkey_local_machine\\\\software\\\\gog.com\\\\games\\\\" + loweredGOGID,
 		 "hkey_local_machine\\\\software\\\\wow6432node\\\\gog.com\\\\games\\\\" + loweredGOGID};
@@ -803,9 +801,8 @@ std::set<fs::path> GetWineRegistryFiles()
 		}
 
 		std::error_code iteratorError;
-		for (fs::directory_iterator iterator(compatdataPath, fs::directory_options::skip_permission_denied, iteratorError), end;
-			  iterator != end;
-			  iterator.increment(iteratorError))
+		for (fs::directory_iterator iterator(compatdataPath, fs::directory_options::skip_permission_denied, iteratorError), end; iterator != end;
+			 iterator.increment(iteratorError))
 		{
 			if (iteratorError)
 			{

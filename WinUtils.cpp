@@ -324,13 +324,7 @@ std::optional<std::filesystem::path> GetGOGInstallPathInRegistryView(const std::
 	{
 		value[0] = 0;
 		DWORD bufferSize = fullBufferSize;
-		RegGetValue(HKEY_LOCAL_MACHINE,
-			 registryPath.c_str(),
-			 valueName,
-			 RRF_RT_REG_SZ | registryViewFlag,
-			 nullptr,
-			 static_cast<PVOID>(&value),
-			 &bufferSize);
+		RegGetValue(HKEY_LOCAL_MACHINE, registryPath.c_str(), valueName, RRF_RT_REG_SZ | registryViewFlag, nullptr, static_cast<PVOID>(&value), &bufferSize);
 
 		if (value[0] != 0)
 		{
