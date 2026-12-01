@@ -175,7 +175,7 @@ std::optional<std::string> commonItems::parser::getNextToken(std::istream& theSt
 	}
 
 	if (!toReturn.empty())
-		return std::move(toReturn);
+		return toReturn;
 	return std::nullopt;
 }
 
@@ -257,7 +257,7 @@ std::optional<std::string> commonItems::parser::getNextTokenWithoutMatching(std:
 	}
 
 	if (!toReturn.empty())
-		return std::move(toReturn);
+		return toReturn;
 	return std::nullopt;
 }
 

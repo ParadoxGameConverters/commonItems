@@ -52,7 +52,7 @@ void fprintf_s_Linux(FILE* file, const char* format, ...)
 }
 
 #ifdef __linux__
-HANDLE GetStdHandle(int nothing)
+HANDLE GetStdHandle([[maybe_unused]] int nothing)
 {
 	return 1;
 }
@@ -322,11 +322,15 @@ class ConversionOutputBuffer
 
 		static void str(String& output, const char* buffer, std::size_t length)
 		{
-			size_t output_length = length / sizeof(Char);
-			wchar_t output_buffer[output_length];
-			memset(output_buffer, 0, output_length * sizeof(wchar_t));
-			std::mbstowcs(output_buffer, buffer, output_length);
-			output.assign(output_buffer, output_length);
+			const size_t output_length = length / sizeof(Char);
+			if (output_length == 0)
+			{
+				output.clear();
+				return;
+			}
+			std::vector<wchar_t> output_buffer(output_length);
+			std::mbstowcs(output_buffer.data(), buffer, output_length);
+			output.assign(output_buffer.data(), output_length);
 		}
 	};
 
@@ -609,7 +613,7 @@ std::string UTF16ToUTF8(const std::wstring& UTF16)
 }
 
 
-std::optional<std::filesystem::path> getSteamInstallPath(const std::string& steamID)
+std::optional<std::filesystem::path> getSteamInstallPath([[maybe_unused]] const std::string& steamID)
 {
 	// TODO: Write some actual code for this when able.
 	return std::nullopt;
