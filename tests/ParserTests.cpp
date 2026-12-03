@@ -3,6 +3,8 @@
 #include "../ParserHelpers.h"
 #include <gmock/gmock-matchers.h>
 #include <gtest/gtest.h>
+#include <iterator>
+#include <map>
 #include <sstream>
 
 
@@ -597,4 +599,101 @@ TEST(Parser_Tests, IgnoreAndStoreUnregisteredItemsIgnoresUnregisteredItemsOnExis
 	parser.parseStream(input);
 
 	EXPECT_THAT(ignored_items, testing::UnorderedElementsAre("key", "key_two", "key_three", "key_four"));
+}
+TEST(Parser_Tests, LoneValueWhereBlockShouldBeIsNotedAndNothingIsSwallowed)
+{
+	// religion_a = none used to read on into religion_b and parse it as if it belonged to religion_a.
+	std::stringstream input;
+	input << "religion_a = none\n";
+	input << "religion_b = { color = red }\n";
+
+	std::map<std::string, std::string> colors;
+	std::map<std::string, std::string> scalars;
+	commonItems::parser religionsParser;
+	religionsParser.registerRegex(commonItems::catchallRegex, [&colors, &scalars](const std::string& religion, std::istream& theStream) {
+		std::string color;
+		commonItems::parser religionParser;
+		religionParser.registerKeyword("color", [&color](std::istream& theStream) {
+			color = commonItems::getString(theStream);
+		});
+		religionParser.parseStream(theStream);
+		if (religionParser.foundScalar())
+			scalars.emplace(religion, *religionParser.getScalar());
+		else
+			colors.emplace(religion, color);
+	});
+	religionsParser.parseStream(input);
+
+	EXPECT_THAT(scalars, testing::UnorderedElementsAre(testing::Pair("religion_a", "none")));
+	EXPECT_THAT(colors, testing::UnorderedElementsAre(testing::Pair("religion_b", "red")));
+}
+
+TEST(Parser_Tests, QuotedLoneValuesAreUnquoted)
+{
+	std::stringstream input{"= \"none\" key = value"};
+	commonItems::parser parser;
+
+	parser.parseStream(input);
+
+	ASSERT_TRUE(parser.foundScalar());
+	EXPECT_EQ("none", *parser.getScalar());
+	EXPECT_EQ(" key = value", std::string(std::istreambuf_iterator<char>(input), {})); // the rest is left alone.
+}
+
+TEST(Parser_Tests, LoneValueIsForgottenOnNextParse)
+{
+	std::stringstream input{"= none"};
+	std::stringstream input2{"= { }"};
+	commonItems::parser parser;
+
+	parser.parseStream(input);
+	EXPECT_TRUE(parser.foundScalar());
+	parser.parseStream(input2);
+
+	EXPECT_FALSE(parser.foundScalar());
+	EXPECT_FALSE(parser.getScalar());
+}
+
+TEST(Parser_Tests, BlocksAndFilesAreNotLoneValues)
+{
+	std::stringstream block{"= { key = value }"};
+	std::stringstream existsBlock{"?= { key = value }"};
+	std::stringstream file{"key = value\nkey2 = value2"};
+	std::stringstream bareBlock{"{ key = value }"};
+	std::string value;
+	commonItems::parser parser;
+	parser.registerKeyword("key", [&value](std::istream& theStream) {
+		value = commonItems::getString(theStream);
+	});
+	parser.IgnoreUnregisteredItems();
+
+	for (auto* stream: {&block, &existsBlock, &file, &bareBlock})
+	{
+		value.clear();
+		parser.parseStream(*stream);
+		EXPECT_FALSE(parser.foundScalar());
+		EXPECT_EQ("value", value);
+	}
+}
+
+TEST(Parser_Tests, CommentsBeforeLoneValuesAreSkipped)
+{
+	std::stringstream input{"  # we're not sure about this one\n\t= none\nkey = value"};
+	commonItems::parser parser;
+
+	parser.parseStream(input);
+
+	ASSERT_TRUE(parser.foundScalar());
+	EXPECT_EQ("none", *parser.getScalar());
+}
+
+TEST(Parser_Tests, LoneValuesOnExistsEqualsAreNoted)
+{
+	std::stringstream input{"?= none"};
+	commonItems::parser parser;
+
+	parser.parseStream(input);
+
+	ASSERT_TRUE(parser.foundScalar());
+	EXPECT_EQ("none", *parser.getScalar());
 }
