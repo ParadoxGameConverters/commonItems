@@ -20,7 +20,7 @@ void ignoreItem([[maybe_unused]] const std::string& unused, std::istream& theStr
 	{
 		next = getNextLexeme(theStream);
 	}
-	if (next == "rgb" || next == "hsv") // Needed for ignoring color. Example: "color2 = rgb { 2 4 8 }"
+	if (next == "rgb" || next == "hsv" || next == "HSV" || next == "hsv360") // Needed for ignoring color. Example: "color2 = rgb { 2 4 8 }"
 	{
 		if (theStream.peek() == '{')
 		{

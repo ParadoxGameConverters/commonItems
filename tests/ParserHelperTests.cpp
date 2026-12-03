@@ -1118,6 +1118,66 @@ TEST(ParserHelper_Tests, IgnoreItemIgnoresQuotedRgbAndHsvStringsWithoutBreakingP
 	ASSERT_EQ(" next_parameter = 420 More text", std::string{buffer2});
 }
 
+TEST(ParserHelper_Tests, IgnoreItemIgnoresHsv360AndUppercaseHsvColors)
+{
+	// Vic3 writes colors as hsv360 { }, with or without a space before the brace.
+	std::stringstream input{"= hsv360 { 205 60 60 } More text"};
+	std::stringstream input2{"= hsv360{ 20 80 80 } More text"};
+	std::stringstream input3{"= HSV { 0.1 1.0 0.6 } More text"};
+	input >> std::noskipws;
+	input2 >> std::noskipws;
+	input3 >> std::noskipws;
+	commonItems::ignoreItem("unused", input);
+	commonItems::ignoreItem("unused", input2);
+	commonItems::ignoreItem("unused", input3);
+
+	char buffer[256];
+	char buffer2[256];
+	char buffer3[256];
+	input.getline(buffer, sizeof buffer);
+	input2.getline(buffer2, sizeof buffer2);
+	input3.getline(buffer3, sizeof buffer3);
+	ASSERT_EQ(" More text", std::string{buffer});
+	ASSERT_EQ(" More text", std::string{buffer2});
+	ASSERT_EQ(" More text", std::string{buffer3});
+}
+
+
+TEST(ParserHelper_Tests, IgnoreItemIgnoresHsv360StringsWithoutBreakingParsing)
+{
+	std::stringstream input{"= hsv360 next_parameter = 69 More text"};
+	input >> std::noskipws;
+	commonItems::ignoreItem("unused", input);
+
+	char buffer[256];
+	input.getline(buffer, sizeof buffer);
+	ASSERT_EQ("next_parameter = 69 More text", std::string{buffer});
+}
+
+
+TEST(ParserHelper_Tests, IgnoredHsv360ColorDoesNotSwallowTheRestOfTheBlock)
+{
+	// An hsv360 color used to be read as a plain word, leaving its { } behind to close the block early.
+	class Definition: commonItems::parser
+	{
+	  public:
+		explicit Definition(std::istream& theStream)
+		{
+			registerKeyword("country_type", [this](std::istream& stream) {
+				countryType = commonItems::getString(stream);
+			});
+			registerRegex(commonItems::catchallRegex, commonItems::ignoreItem);
+			parseStream(theStream);
+		}
+		std::string countryType;
+	};
+
+	std::stringstream input{"color = hsv360{ 20 80 80 }\nunit_color = hsv360 { 0 0 100 }\ncountry_type = colonial\n"};
+	const Definition definition(input);
+
+	EXPECT_EQ("colonial", definition.countryType);
+}
+
 TEST(ParserHelper_Tests, BlobListDefaultsToEmpty)
 {
 	std::stringstream input;
