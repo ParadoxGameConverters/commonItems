@@ -475,6 +475,16 @@ stringOfItem::stringOfItem(std::istream& theStream)
 		theString += next + " ";
 		next = getNextLexeme(theStream);
 	}
+	if (next == "rgb" || next == "hsv" || next == "HSV" || next == "hsv360") // A color: "color = hsv360 { 40 50 70 }" is one item, braces and all.
+	{
+		while (std::isspace(theStream.peek()))
+			theStream.get();
+		if (theStream.peek() == '{') // but not "type = rgb"
+		{
+			theString += next + " ";
+			next = getNextLexeme(theStream);
+		}
+	}
 	theString += next;
 
 	if (next == "{")
