@@ -1178,6 +1178,45 @@ TEST(ParserHelper_Tests, IgnoredHsv360ColorDoesNotSwallowTheRestOfTheBlock)
 	EXPECT_EQ("colonial", definition.countryType);
 }
 
+TEST(ParserHelper_Tests, IgnoreItemIgnoresColorWithBraceOnItsOwnLine)
+{
+	// Melted saves write colors as "color2=rgb", a newline, and the braces below.
+	std::stringstream input{"= rgb\n\t\t\t{\n\t\t\t\t216 164 43\n\t\t\t} More text"};
+	input >> std::noskipws;
+	commonItems::ignoreItem("unused", input);
+
+	char buffer[256];
+	input.getline(buffer, sizeof buffer);
+	ASSERT_EQ(" More text", std::string{buffer});
+}
+
+TEST(ParserHelper_Tests, IgnoredColorWithBraceOnItsOwnLineDoesNotSwallowWhatComesAfterTheBlock)
+{
+	// The braces left behind used to cost the block its closing brace, and the block went on to eat whatever followed it.
+	class Country: commonItems::parser
+	{
+	  public:
+		explicit Country(std::istream& theStream)
+		{
+			registerKeyword("country_type", [this](std::istream& stream) {
+				countryType = commonItems::getString(stream);
+			});
+			registerRegex(commonItems::catchallRegex, commonItems::ignoreItem);
+			parseStream(theStream);
+		}
+		std::string countryType;
+	};
+
+	std::stringstream input{
+		 "= {\n\t\t\tcolor2=rgb\n\t\t\t{\n\t\t\t\t216 164 43\n\t\t\t}\n\t\t\tcountry_type=Real\n\t\t}\n\t\t7={\n\t\t\tcountry_type=Next\n\t\t}\n"};
+	const Country country(input);
+	std::string rest;
+	input >> std::skipws >> rest;
+
+	EXPECT_EQ("Real", country.countryType);
+	EXPECT_EQ("7={", rest);
+}
+
 TEST(ParserHelper_Tests, BlobListDefaultsToEmpty)
 {
 	std::stringstream input;

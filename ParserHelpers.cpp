@@ -2,6 +2,7 @@
 #include "CommonRegexes.h"
 #include "Log.h"
 #include "StringUtils.h"
+#include <cctype>
 #include <charconv>
 #include <sstream>
 
@@ -22,6 +23,9 @@ void ignoreItem([[maybe_unused]] const std::string& unused, std::istream& theStr
 	}
 	if (next == "rgb" || next == "hsv" || next == "HSV" || next == "hsv360") // Needed for ignoring color. Example: "color2 = rgb { 2 4 8 }"
 	{
+		// Melted saves put the brace on a line of its own: "color2=rgb\n\t\t\t{ 2 4 8 }".
+		while (std::isspace(theStream.peek()))
+			theStream.get();
 		if (theStream.peek() == '{')
 		{
 			next = getNextLexeme(theStream);
