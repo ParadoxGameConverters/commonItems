@@ -148,3 +148,32 @@ TEST(ModLoaderTests, MultipleModDirectoriesCanBeLoaded)
 	EXPECT_EQ(mods[2].path, Path("GameDocumentsFolder/mod/the_metadata_mod"));
 	EXPECT_THAT(mods[2].replacedFolders, testing::UnorderedElementsAre("replaced/path", "replaced/path/two"));
 }
+
+TEST(ModLoaderTests, MetadataModsByFolderPathCanBeLocated)
+{
+	Mods incomingMods; // EU5 saves name mods by the folder they were in when saving, often on another machine.
+	incomingMods.emplace_back(Mod("", "C:/Program Files (x86)/Steam/steamapps/workshop/content/529340/the_metadata_mod_two/"));
+	incomingMods.emplace_back(Mod("", "D:/Somewhere/Else/mod/the_metadata_mod"));
+
+	commonItems::ModLoader modLoader;
+	modLoader.loadMods(std::vector<std::filesystem::path>{"GameDocumentsFolder/mod", "SteamModsFolder/529340"}, incomingMods);
+	const auto mods = modLoader.getMods();
+
+	ASSERT_EQ(mods.size(), 2);
+	EXPECT_EQ(mods[0].name, "The Metadata Mod Two");
+	EXPECT_EQ(mods[0].path, Path("SteamModsFolder/529340/the_metadata_mod_two"));
+	EXPECT_EQ(mods[1].name, "The Metadata Mod");
+	EXPECT_EQ(mods[1].path, Path("GameDocumentsFolder/mod/the_metadata_mod"));
+}
+
+
+TEST(ModLoaderTests, MetadataModsByFolderPathMissingOnDiskAreDiscarded)
+{
+	Mods incomingMods;
+	incomingMods.emplace_back(Mod("", "C:/Program Files (x86)/Steam/steamapps/workshop/content/3450310/3600623918/"));
+
+	commonItems::ModLoader modLoader;
+	modLoader.loadMods(std::vector<std::filesystem::path>{"GameDocumentsFolder/mod", "SteamModsFolder/529340"}, incomingMods);
+
+	EXPECT_TRUE(modLoader.getMods().empty());
+}
