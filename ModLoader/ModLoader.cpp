@@ -94,10 +94,19 @@ void commonItems::ModLoader::loadModDirectories(const std::vector<path>& gameMod
 		{
 			diskModNames.insert(diskModName);
 		}
+		// Metadata mods (Vic3, EU5) are folders.
+		for (const auto& diskModFolder: GetAllSubfolders(modPath))
+		{
+			diskModNames.insert(diskModFolder);
+		}
 	}
 
 	for (auto mod: incomingMods)
 	{
+		// EU5 saves record mod folders as "C:/.../workshop/content/3450310/3600623918/". A trailing separator leaves no filename to look for.
+		if (!mod.path.empty() && !mod.path.has_filename())
+			mod.path = mod.path.parent_path();
+
 		// If we don't have a loaded mod path but have it in our cache, might as well fix it.
 		if (mod.path.empty() && modCache.contains(mod.name))
 		{
@@ -127,8 +136,8 @@ void commonItems::ModLoader::loadModDirectories(const std::vector<path>& gameMod
 		// if we do have a path incoming from the save, just make sure it's not some abnormality.
 		if (!trimmedModFileName.empty() && trimmedModFileName.extension() != ".mod")
 		{
-			// Vic3 mods won't have .mod, but they will be in the cache and lack .mod there
-			if (!modCache.contains(mod.name) || modCache.at(mod.name).extension() == ".mod")
+			// Vic3 and EU5 mods won't have .mod. They are either in the cache by name, lacking .mod there, or given by their folder's path.
+			if (modCache.contains(mod.name) ? modCache.at(mod.name).extension() == ".mod" : !diskModNames.contains(trimmedModFileName))
 				continue; // shouldn't be necessary but just in case.
 		}
 
