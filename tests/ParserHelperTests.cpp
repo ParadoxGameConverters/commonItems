@@ -889,6 +889,42 @@ TEST(ParserHelper_Tests, StringOfItemGetsStringAfterEquals)
 }
 
 
+TEST(ParserHelper_Tests, StringOfItemKeepsColorsWhole)
+{
+	std::stringstream input{"= hsv360 { 40 50 70 }\nnext = item"};
+	input >> std::noskipws; // as the parser leaves it
+
+	const commonItems::stringOfItem theItem(input);
+
+	ASSERT_EQ("= hsv360 { 40 50 70 }", theItem.getString());
+	const std::string rest(std::istreambuf_iterator<char>(input), {});
+	ASSERT_EQ("\nnext = item", rest); // and the stream is right after the color
+}
+
+
+TEST(ParserHelper_Tests, StringOfItemKeepsColorsWholeWhenTheBraceIsOnTheNextLine)
+{
+	// Melted saves do this.
+	std::stringstream input{"=rgb\n\t\t\t{ 2 4 8 }"};
+	input >> std::noskipws;
+
+	const commonItems::stringOfItem theItem(input);
+
+	ASSERT_EQ("= rgb { 2 4 8 }", theItem.getString());
+}
+
+
+TEST(ParserHelper_Tests, StringOfItemLeavesColorSpaceNamesThatAreJustValues)
+{
+	std::stringstream input{"= rgb\nnext = { item }"};
+	input >> std::noskipws;
+
+	const commonItems::stringOfItem theItem(input);
+
+	ASSERT_EQ("= rgb", theItem.getString());
+}
+
+
 TEST(ParserHelper_Tests, StringOfItemHandlesMismatchedQuotes)
 {
 	std::stringstream input;
