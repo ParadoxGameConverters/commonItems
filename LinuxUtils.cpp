@@ -1,6 +1,7 @@
 #include "Log.h"
 #include "OSCompatibilityLayer.h"
 #include <algorithm>
+#include <cctype>
 #include <cerrno>
 #include <cstdarg>
 #include <cstdlib>
@@ -8,6 +9,7 @@
 #include <dirent.h>
 #include <fcntl.h>
 #include <filesystem>
+#include <fstream>
 #include <iconv.h>
 #include <iostream>
 #include <set>
@@ -616,6 +618,237 @@ std::string UTF16ToUTF8(const std::wstring& UTF16)
 std::optional<std::filesystem::path> getSteamInstallPath([[maybe_unused]] const std::string& steamID)
 {
 	// TODO: Write some actual code for this when able.
+	return std::nullopt;
+}
+
+namespace
+{
+
+std::string TrimString(const std::string& input)
+{
+	const auto firstNonWhitespace = input.find_first_not_of(" \t\r\n");
+	if (firstNonWhitespace == std::string::npos)
+	{
+		return "";
+	}
+
+	const auto lastNonWhitespace = input.find_last_not_of(" \t\r\n");
+	return input.substr(firstNonWhitespace, lastNonWhitespace - firstNonWhitespace + 1);
+}
+
+std::string ToLower(const std::string& input)
+{
+	std::string lowered = input;
+	std::transform(lowered.begin(), lowered.end(), lowered.begin(), [](const unsigned char character) {
+		return static_cast<char>(std::tolower(character));
+	});
+	return lowered;
+}
+
+std::string Unquote(const std::string& input)
+{
+	auto trimmedInput = TrimString(input);
+	if (trimmedInput.size() >= 2 && trimmedInput.front() == '"' && trimmedInput.back() == '"')
+	{
+		trimmedInput = trimmedInput.substr(1, trimmedInput.size() - 2);
+	}
+	return trimmedInput;
+}
+
+std::string UnescapeRegistryString(const std::string& input)
+{
+	std::string output;
+	output.reserve(input.size());
+
+	for (size_t i = 0; i < input.size(); ++i)
+	{
+		if (input[i] == '\\' && i + 1 < input.size())
+		{
+			++i;
+		}
+		output.push_back(input[i]);
+	}
+
+	return output;
+}
+
+std::optional<fs::path> ConvertWinePathToLinuxPath(const std::string& windowsPath, const fs::path& winePrefixPath)
+{
+	if (windowsPath.size() < 3 || windowsPath[1] != ':')
+	{
+		return std::nullopt;
+	}
+
+	const char driveLetter = static_cast<char>(std::tolower(static_cast<unsigned char>(windowsPath[0])));
+	if (!std::isalpha(static_cast<unsigned char>(driveLetter)))
+	{
+		return std::nullopt;
+	}
+
+	std::string relativePath = windowsPath.substr(2);
+	std::replace(relativePath.begin(), relativePath.end(), '\\', '/');
+	while (!relativePath.empty() && relativePath.front() == '/')
+	{
+		relativePath.erase(relativePath.begin());
+	}
+
+	fs::path translatedPath = winePrefixPath / ("drive_" + std::string(1, driveLetter));
+	if (!relativePath.empty())
+	{
+		translatedPath /= fs::path(relativePath);
+	}
+
+	std::error_code fileError;
+	if (fs::exists(translatedPath, fileError))
+	{
+		return translatedPath;
+	}
+
+	return std::nullopt;
+}
+
+std::optional<fs::path> GetGOGInstallPathInRegistryFile(const fs::path& registryFilePath, const std::string& gogID)
+{
+	std::ifstream registryFile(registryFilePath);
+	if (!registryFile.is_open())
+	{
+		return std::nullopt;
+	}
+
+	const auto loweredGOGID = ToLower(gogID);
+	const std::set<std::string> targetSections = {"software\\\\gog.com\\\\games\\\\" + loweredGOGID,
+		 "software\\\\wow6432node\\\\gog.com\\\\games\\\\" + loweredGOGID,
+		 "hkey_local_machine\\\\software\\\\gog.com\\\\games\\\\" + loweredGOGID,
+		 "hkey_local_machine\\\\software\\\\wow6432node\\\\gog.com\\\\games\\\\" + loweredGOGID};
+
+	bool inTargetSection = false;
+	std::string line;
+	while (std::getline(registryFile, line))
+	{
+		const auto trimmedLine = TrimString(line);
+		if (trimmedLine.empty() || trimmedLine.front() == ';' || trimmedLine.front() == '#')
+		{
+			continue;
+		}
+
+		if (trimmedLine.front() == '[' && trimmedLine.back() == ']')
+		{
+			const auto sectionName = ToLower(trimmedLine.substr(1, trimmedLine.size() - 2));
+			inTargetSection = targetSections.contains(sectionName);
+			continue;
+		}
+
+		if (!inTargetSection)
+		{
+			continue;
+		}
+
+		const auto separatorPosition = trimmedLine.find('=');
+		if (separatorPosition == std::string::npos)
+		{
+			continue;
+		}
+
+		const auto valueName = ToLower(Unquote(trimmedLine.substr(0, separatorPosition)));
+		if (valueName != "path")
+		{
+			continue;
+		}
+
+		const auto rawValue = UnescapeRegistryString(Unquote(trimmedLine.substr(separatorPosition + 1)));
+		if (rawValue.empty())
+		{
+			continue;
+		}
+
+		if (const auto translatedPath = ConvertWinePathToLinuxPath(rawValue, registryFilePath.parent_path()); translatedPath)
+		{
+			return translatedPath;
+		}
+
+		const fs::path existingAbsolutePath(rawValue);
+		std::error_code fileError;
+		if (existingAbsolutePath.is_absolute() && fs::exists(existingAbsolutePath, fileError))
+		{
+			return existingAbsolutePath;
+		}
+	}
+
+	return std::nullopt;
+}
+
+std::set<fs::path> GetWineRegistryFiles()
+{
+	std::set<fs::path> registryFiles;
+
+	const char* homeDirectory = std::getenv("HOME");
+	if (homeDirectory == nullptr || *homeDirectory == '\0')
+	{
+		return registryFiles;
+	}
+
+	const fs::path homePath(homeDirectory);
+	const fs::path defaultWineRegistry = homePath / ".wine" / "system.reg";
+	std::error_code fileError;
+	if (fs::exists(defaultWineRegistry, fileError))
+	{
+		registryFiles.insert(defaultWineRegistry);
+	}
+
+	for (const auto& steamRoot: {homePath / ".steam" / "steam", homePath / ".local" / "share" / "Steam"})
+	{
+		const fs::path compatdataPath = steamRoot / "steamapps" / "compatdata";
+		fileError.clear();
+		if (!fs::exists(compatdataPath, fileError) || !fs::is_directory(compatdataPath, fileError))
+		{
+			continue;
+		}
+
+		std::error_code iteratorError;
+		for (fs::directory_iterator iterator(compatdataPath, fs::directory_options::skip_permission_denied, iteratorError), end; iterator != end;
+			 iterator.increment(iteratorError))
+		{
+			if (iteratorError)
+			{
+				iteratorError.clear();
+				continue;
+			}
+
+			fileError.clear();
+			if (!iterator->is_directory(fileError))
+			{
+				continue;
+			}
+
+			const fs::path protonRegistryFile = iterator->path() / "pfx" / "system.reg";
+			fileError.clear();
+			if (fs::exists(protonRegistryFile, fileError))
+			{
+				registryFiles.insert(protonRegistryFile);
+			}
+		}
+	}
+
+	return registryFiles;
+}
+
+} // namespace
+
+std::optional<std::filesystem::path> getGOGInstallPath(const std::string& gogID)
+{
+	if (gogID.empty())
+	{
+		return std::nullopt;
+	}
+
+	for (const auto& registryFile: GetWineRegistryFiles())
+	{
+		if (const auto installPath = GetGOGInstallPathInRegistryFile(registryFile, gogID); installPath)
+		{
+			return installPath;
+		}
+	}
+
 	return std::nullopt;
 }
 

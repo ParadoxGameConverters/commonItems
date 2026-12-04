@@ -42,6 +42,9 @@ std::set<std::filesystem::path> GetAllFilesInFolderRecursive(const std::filesyst
 // Given a Steam AppId, returns the install path for the corresponding game.
 std::optional<std::filesystem::path> getSteamInstallPath(const std::string& steamID);
 
+// Given a GOG game ID, returns the install path for the corresponding game.
+std::optional<std::filesystem::path> getGOGInstallPath(const std::string& gogID);
+
 
 //
 // Assorted functions
