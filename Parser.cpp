@@ -1,5 +1,6 @@
 #include "Parser.h"
 
+#include <cctype>
 #include <filesystem>
 #include <fstream>
 
@@ -19,6 +20,49 @@ namespace commonItems
 {
 std::string getNextLexeme(std::istream& theStream);
 } // namespace commonItems
+
+namespace
+{
+// Skips whitespace and comments, and consumes an "=" or "?=" if that's what comes next. Anything else is left in the stream.
+bool startsWithEquals(std::istream& theStream)
+{
+	while (true)
+	{
+		const auto character = theStream.peek();
+		if (character == std::char_traits<char>::eof())
+			return false;
+		if (std::isspace(character))
+		{
+			theStream.get();
+			continue;
+		}
+		if (character == '#')
+		{
+			std::string comment;
+			std::getline(theStream, comment);
+			continue;
+		}
+		break;
+	}
+
+	if (theStream.peek() == '=')
+	{
+		theStream.get();
+		return true;
+	}
+	if (theStream.peek() == '?')
+	{
+		theStream.get();
+		if (theStream.peek() == '=')
+		{
+			theStream.get();
+			return true;
+		}
+		theStream.putback('?');
+	}
+	return false;
+}
+} // namespace
 
 
 void commonItems::absorbBOM(std::istream& theStream)
@@ -75,6 +119,26 @@ void commonItems::parser::parseStream(std::istream& theStream)
 	auto braceDepth = 0;
 	auto value = false; // tracker to indicate whether we reached the value part of key=value pair
 	std::string tokensSoFar;
+	scalar.reset();
+
+	// An item's value is meant to be a block. Should it be a lone value instead (religion = none), we note it down and stop there,
+	// instead of parsing whatever comes after it as if it were ours. We look at the start only: a file, or a bare block, is left as is.
+	// Only whitespace and comments are skipped to look, and the lexer would skip those anyway. No seeking, as tellg/seekg can't be
+	// trusted on text-mode files.
+	if (startsWithEquals(theStream))
+	{
+		const auto next = getNextTokenWithoutMatching(theStream);
+		if (!next)
+			return;
+		if (*next != "{")
+		{
+			scalar = remQuotes(*next);
+			return;
+		}
+		tokensSoFar = "=" + *next;
+		value = true;
+		braceDepth = 1;
+	}
 
 	while (true)
 	{

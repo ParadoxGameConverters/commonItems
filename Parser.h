@@ -8,6 +8,7 @@
 #include <optional>
 #include <regex>
 #include <set>
+#include <string>
 
 
 
@@ -42,6 +43,12 @@ class parser
 	void parseStream(std::istream& theStream);
 	void parseFile(std::filesystem::path filename);
 
+	// parseStream reads a block: "= { ... }". When the item holds a lone value instead ("religion = none"), it reads just that value
+	// and stops. Ask before using what was parsed: foundScalar() says whether it was a lone value, and getScalar() what it was.
+	// Both are reset on each parseStream.
+	[[nodiscard]] bool foundScalar() const { return scalar.has_value(); }
+	[[nodiscard]] const auto& getScalar() const { return scalar; }
+
 	std::optional<std::string> getNextToken(std::istream& theStream);
 	static std::optional<std::string> getNextTokenWithoutMatching(std::istream& theStream);
 	// as a function object, parse the stream.
@@ -54,6 +61,8 @@ class parser
 	std::map<std::string, parsingFunctionStreamOnly> registeredKeywordStringsStreamOnly;
 	std::map<std::string, parsingFunction> registeredKeywordStrings;
 	std::vector<std::pair<std::regex, parsingFunction>> generatedRegexes;
+
+	std::optional<std::string> scalar; // the lone value we found where a block should have been.
 };
 } // namespace commonItems
 #endif // PARSER_H
