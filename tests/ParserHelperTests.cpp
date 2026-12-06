@@ -85,6 +85,50 @@ TEST(ParserHelper_Tests, IgnoreItemIgnoresAssignedBracedItemOnExistsEquals)
 	ASSERT_EQ(" More text", std::string{buffer});
 }
 
+TEST(ParserHelper_Tests, IgnoreItemIgnoresBracedItemWithQuotedBraces)
+{
+	std::stringstream input{"= { text = \"ignore { these } braces\" nested = { value = 1 } } More text"};
+	input >> std::noskipws;
+	commonItems::ignoreItem("unused", input);
+
+	char buffer[256];
+	input.getline(buffer, sizeof buffer);
+	ASSERT_EQ(" More text", std::string{buffer});
+}
+
+TEST(ParserHelper_Tests, IgnoreItemIgnoresBracedItemWithCommentedBraces)
+{
+	std::stringstream input{"= { text = value # } { comment braces\n nested = { value = 1 } } More text"};
+	input >> std::noskipws;
+	commonItems::ignoreItem("unused", input);
+
+	char buffer[256];
+	input.getline(buffer, sizeof buffer);
+	ASSERT_EQ(" More text", std::string{buffer});
+}
+
+TEST(ParserHelper_Tests, IgnoreItemIgnoresBracedItemWithLiteralQuote)
+{
+	std::stringstream input{"= { text = R\"(raw { ) } brace)\" nested = { value = 1 } } More text"};
+	input >> std::noskipws;
+	commonItems::ignoreItem("unused", input);
+
+	char buffer[256];
+	input.getline(buffer, sizeof buffer);
+	ASSERT_EQ(" More text", std::string{buffer});
+}
+
+TEST(ParserHelper_Tests, IgnoreObjectIgnoresBracedItemWithQuotedAndCommentedBraces)
+{
+	std::stringstream input{"= { text = \"ignore { these } braces\" # } {\n nested = { value = 1 } } More text"};
+	input >> std::noskipws;
+	commonItems::ignoreObject("unused", input);
+
+	char buffer[256];
+	input.getline(buffer, sizeof buffer);
+	ASSERT_EQ(" More text", std::string{buffer});
+}
+
 class Foo: commonItems::parser
 {
   public:
@@ -860,6 +904,20 @@ TEST(ParserHelper_Tests, StringOfItemHandlesQuotedCurlyBracesInString)
 	const commonItems::stringOfItem theItem(input);
 
 	ASSERT_EQ(input.str(), theItem.getString());
+}
+
+TEST(ParserHelper_Tests, StringOfItemClosesQuotesAfterEscapedBackslash)
+{
+	std::stringstream input{"= { text = \"escaped \\\\\" } More text"};
+	input >> std::noskipws;
+
+	const commonItems::stringOfItem theItem(input);
+
+	ASSERT_EQ("= { text = \"escaped \\\\\" }", theItem.getString());
+
+	char buffer[256];
+	input.getline(buffer, sizeof buffer);
+	ASSERT_EQ(" More text", std::string{buffer});
 }
 
 TEST(ParserHelper_Tests, StringOfItemHandlesNestedQuotedCurlyBraces)
