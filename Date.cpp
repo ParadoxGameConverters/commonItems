@@ -120,10 +120,8 @@ date::date(std::string init, const bool AUC)
 
 			if (fastPathSucceeded)
 			{
-				if (elementsToRead > 0)
-				{
-					year = elementsToAssign[0];
-				}
+				// elementCount is at least one here, so a year is always present.
+				year = elementsToAssign[0];
 				if (elementsToRead > 1)
 				{
 					month = elementsToAssign[1];
