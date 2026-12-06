@@ -1,6 +1,7 @@
 #include "../Date.h"
 #include <gmock/gmock-matchers.h>
 #include <gtest/gtest.h>
+#include <limits>
 
 
 
@@ -558,6 +559,6 @@ TEST(Date_Tests, OverflowingMonthKeepsParsedYearAndLogsWarning)
 
 TEST(Date_Tests, IntLimitsCanBeParsed)
 {
-	ASSERT_EQ(2147483647, date("2147483647.1.1").getYear());
-	ASSERT_EQ(-2147483648, date("-2147483648.1.1").getYear());
+	ASSERT_EQ(std::numeric_limits<int>::max(), date("2147483647.1.1").getYear());
+	ASSERT_EQ(std::numeric_limits<int>::min(), date("-2147483648.1.1").getYear());
 }
