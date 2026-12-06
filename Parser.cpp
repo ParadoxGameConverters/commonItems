@@ -1,5 +1,6 @@
 #include "Parser.h"
 
+#include <array>
 #include <cctype>
 #include <filesystem>
 #include <fstream>
@@ -13,6 +14,31 @@
 
 using std::filesystem::path;
 using std::filesystem::u8path;
+
+
+
+namespace
+{
+
+// Characters that can be appended to a lexeme without any special handling. Everything else -
+// whitespace, quotes, braces, operators, parentheses and the comment marker - takes the slow path,
+// so both paths behave identically.
+constexpr auto fastLexemeCharacters = [] {
+	std::array<bool, 256> table{};
+	table.fill(true);
+	for (const auto character: {'#', '"', '(', ')', '{', '}', '=', '?', ' ', '\t', '\n', '\v', '\f', '\r'})
+	{
+		table[static_cast<unsigned char>(character)] = false;
+	}
+	return table;
+}();
+
+[[nodiscard]] constexpr bool isFastLexemeCharacter(const char character)
+{
+	return fastLexemeCharacters[static_cast<unsigned char>(character)];
+}
+
+} // namespace
 
 
 
@@ -328,15 +354,34 @@ std::optional<std::string> commonItems::parser::getNextTokenWithoutMatching(std:
 
 std::string commonItems::getNextLexeme(std::istream& theStream)
 {
+	theStream >> std::noskipws;
+
 	std::string toReturn;
 
 	auto inQuotes = false;
 	auto inLiteralQuote = false;
-	unsigned char previousCharacter = '\0';
+	char previousCharacter = '\0';
 
-	char inputChar;
-	while (theStream >> inputChar)
+	// Reading through the stream buffer directly keeps a per-character sentry out of the hot loop.
+	const auto streamBuffer = theStream.rdbuf();
+	while (true)
 	{
+		const auto nextCharacter = streamBuffer->sbumpc();
+		if (nextCharacter == std::char_traits<char>::eof())
+		{
+			theStream.setstate(std::ios::eofbit);
+			break;
+		}
+		const auto inputChar = static_cast<char>(nextCharacter);
+
+		// Fast path: characters that need no special handling are appended directly.
+		if (isFastLexemeCharacter(inputChar))
+		{
+			toReturn += inputChar;
+			previousCharacter = inputChar;
+			continue;
+		}
+
 		if (!inQuotes && inputChar == '#')
 		{
 			std::string bitBucket;
@@ -372,13 +417,13 @@ std::string commonItems::getNextLexeme(std::istream& theStream)
 		{
 			continue;
 		}
-		else if (inputChar == '\"' && inLiteralQuote && previousCharacter == ')')
+		else if (inputChar == '"' && inLiteralQuote && previousCharacter == ')')
 		{
 			toReturn.pop_back();
 			toReturn += inputChar;
 			break;
 		}
-		else if (inputChar == '\"' && inQuotes && previousCharacter != '\\')
+		else if (inputChar == '"' && inQuotes && previousCharacter != '\\')
 		{
 			toReturn += inputChar;
 			break;
