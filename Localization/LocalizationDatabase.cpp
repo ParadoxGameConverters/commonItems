@@ -14,6 +14,18 @@ using std::filesystem::u8path;
 
 
 
+commonItems::LocalizationDatabase::LocalizationDatabase(std::string base_language, std::vector<std::string> other_languages):
+	 base_language_(std::move(base_language))
+{
+	base_language_header_ = "l_" + base_language_ + ":";
+	other_language_headers_.reserve(other_languages.size());
+	for (auto& language: other_languages)
+	{
+		other_language_headers_.push_back({.header = "l_" + language + ":", .language = std::move(language)});
+	}
+}
+
+
 void commonItems::LocalizationDatabase::ScrapeLocalizations(const ModFilesystem& mod_filesystem, const path& localization_folder)
 {
 	Log(LogLevel::Info) << "Reading Localization...";
@@ -38,10 +50,10 @@ int commonItems::LocalizationDatabase::ScrapeStream(std::istream& stream)
 	int lines_read = 0;
 	std::string current_language;
 
-	while (!stream.eof())
+	// A single line buffer is reused, so only the scraped key and localization allocate.
+	std::string line;
+	while (std::getline(stream, line))
 	{
-		std::string line;
-		std::getline(stream, line);
 		const auto [key, localization] = DetermineKeyLocalizationPair(line, current_language);
 		if (current_language.empty())
 		{
@@ -52,15 +64,16 @@ int commonItems::LocalizationDatabase::ScrapeStream(std::istream& stream)
 			continue;
 		}
 
-		if (auto itr = localizations_.find(key); itr != localizations_.end())
+		std::string key_string(key);
+		if (auto itr = localizations_.find(key_string); itr != localizations_.end())
 		{
-			itr->second.ModifyLocalization(current_language, localization);
+			itr->second.ModifyLocalization(current_language, std::string(localization));
 		}
 		else
 		{
-			LocalizationBlock new_block(key, base_language_);
-			new_block.ModifyLocalization(current_language, localization);
-			localizations_.emplace(key, new_block);
+			LocalizationBlock new_block(key_string, base_language_);
+			new_block.ModifyLocalization(current_language, std::string(localization));
+			localizations_.emplace(std::move(key_string), std::move(new_block));
 		}
 		++lines_read;
 	}
@@ -90,7 +103,7 @@ void commonItems::LocalizationDatabase::AddOrModifyLocalizationBlock(const std::
 }
 
 
-std::pair<std::string, std::string> commonItems::LocalizationDatabase::DetermineKeyLocalizationPair(const std::string& line,
+commonItems::LocalizationDatabase::KeyLocalizationPair commonItems::LocalizationDatabase::DetermineKeyLocalizationPair(const std::string& line,
 	 std::string& current_language) const
 {
 	if (line.length() < 4)
@@ -110,26 +123,25 @@ std::pair<std::string, std::string> commonItems::LocalizationDatabase::Determine
 	const auto last_non_space = std::ranges::find_if_not(line.rbegin(), line.rend(), isspace);
 	const std::string_view stripped_line(first_non_space, last_non_space.base());
 	const auto separator_location = stripped_line.find_first_of(':');
-	if (separator_location == std::string::npos)
+	if (separator_location == std::string_view::npos)
 	{
 		return {};
 	}
 
 	if (stripped_line.starts_with("l_"))
 	{
-		if (stripped_line == "l_" + base_language_ + ":")
+		if (stripped_line == base_language_header_)
 		{
 			current_language = base_language_;
 			return {};
 		}
-		for (const auto& language: other_languages_)
+		for (const auto& [header, language]: other_language_headers_)
 		{
-			if (stripped_line != "l_" + language + ":")
+			if (stripped_line == header)
 			{
-				continue;
+				current_language = language;
+				return {};
 			}
-			current_language = language;
-			return {};
 		}
 
 		return {};
@@ -145,13 +157,13 @@ std::pair<std::string, std::string> commonItems::LocalizationDatabase::Determine
 	const auto new_line = stripped_line.substr(separator_location + 1);
 	const auto quote_index = new_line.find_first_of('\"');
 	const auto quote_two_index = new_line.find_last_of('\"');
-	if (quote_index == std::string::npos || quote_two_index == std::string::npos || quote_two_index - quote_index == 0)
+	if (quote_index == std::string_view::npos || quote_two_index == std::string_view::npos || quote_two_index - quote_index == 0)
 	{
-		return {std::string(key), ""};
+		// Malformed line - report no pair so the caller does not build strings it would discard.
+		return {};
 	}
 
-	const auto value = new_line.substr(quote_index + 1, quote_two_index - quote_index - 1);
-	return {std::string(key), std::string(value)};
+	return {key, new_line.substr(quote_index + 1, quote_two_index - quote_index - 1)};
 }
 
 
