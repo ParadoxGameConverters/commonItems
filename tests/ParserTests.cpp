@@ -697,3 +697,29 @@ TEST(Parser_Tests, LoneValuesOnExistsEqualsAreNoted)
 	ASSERT_TRUE(parser.foundScalar());
 	EXPECT_EQ("none", *parser.getScalar());
 }
+
+
+TEST(Parser_Tests, LexerSkipsCommentBetweenTokens)
+{
+	std::stringstream input{"value # a comment with { braces } and \"quotes\"\nnext"};
+
+	const auto first = commonItems::parser::getNextTokenWithoutMatching(input);
+	ASSERT_TRUE(first.has_value());
+	EXPECT_EQ("value", *first);
+
+	const auto second = commonItems::parser::getNextTokenWithoutMatching(input);
+	ASSERT_TRUE(second.has_value());
+	EXPECT_EQ("next", *second);
+}
+
+
+TEST(Parser_Tests, LexerSkipsCommentThatEndsTheStream)
+{
+	std::stringstream input{"value # no trailing newline"};
+
+	const auto first = commonItems::parser::getNextTokenWithoutMatching(input);
+	ASSERT_TRUE(first.has_value());
+	EXPECT_EQ("value", *first);
+
+	EXPECT_FALSE(commonItems::parser::getNextTokenWithoutMatching(input).has_value());
+}
