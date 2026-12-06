@@ -397,6 +397,7 @@ bool ConvertBuffer(const char* fromCode, const char* toCode, ConversionInputBuff
 		LOG(LogLevel::Error) << "unable to recode string from '" << fromCode << "' to '" << toCode << ": not supported on this system";
 		return false;
 	}
+	auto skippedBytes = false;
 	while (from.has_remaining_bytes())
 	{
 		if (iconv(descriptor, &from.in_buffer, &from.remainder, &to.out_buffer, &to.remainder) == static_cast<size_t>(-1))
@@ -407,17 +408,28 @@ bool ConvertBuffer(const char* fromCode, const char* toCode, ConversionInputBuff
 					to.grow();
 					break;
 				case EILSEQ:
-					LOG(LogLevel::Error) << "invalid input sequence encountered during conversion of " << from.data << " from " << fromCode << " to " << toCode
-												<< " : " << std::hex << *reinterpret_cast<uint16_t*>(from.in_buffer);
-					return false;
-				case EINVAL:
-					LOG(LogLevel::Error) << "incomplete input sequence encountered during conversion from " << fromCode << " to " << toCode;
-					return false;
-				default:
+					// Input is often not what it claims to be (Windows-1252 names fed as UTF-8 and such). Drop the offending byte and carry on
+					// instead of throwing away the entire string.
+					skippedBytes = true;
+					++from.in_buffer;
+					--from.remainder;
 					break;
+				case EINVAL:
+					// Incomplete multibyte sequence at the very end of input. Drop it and keep what we have.
+					skippedBytes = true;
+					from.in_buffer += from.remainder;
+					from.remainder = 0;
+					break;
+				default:
+					LOG(LogLevel::Error) << "unexpected error " << errno << " while recoding string from " << fromCode << " to " << toCode;
+					iconv_close(descriptor);
+					return false;
 			}
 		}
 	}
+	if (skippedBytes)
+		LOG(LogLevel::Warning) << "invalid input sequence encountered while recoding string from " << fromCode << " to " << toCode
+									  << ", offending bytes were dropped.";
 	iconv_close(descriptor);
 	return true;
 }
