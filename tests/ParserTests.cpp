@@ -723,3 +723,59 @@ TEST(Parser_Tests, LexerSkipsCommentThatEndsTheStream)
 
 	EXPECT_FALSE(commonItems::parser::getNextTokenWithoutMatching(input).has_value());
 }
+
+
+namespace
+{
+
+std::string parseAndCaptureLog(commonItems::parser& parser, std::istream& theStream)
+{
+	std::stringstream log;
+	const auto std_out_buf = std::cout.rdbuf();
+	std::cout.rdbuf(log.rdbuf());
+
+	parser.parseStream(theStream);
+
+	std::cout.rdbuf(std_out_buf);
+	return log.str();
+}
+
+} // namespace
+
+
+TEST(Parser_Tests, BrokenTokenWarningQuotesTheOffendingTokenAndTheRestOfTheBlock)
+{
+	std::stringstream input{"key = { a = b = c }"};
+	commonItems::parser parser;
+
+	const auto log = parseAndCaptureLog(parser, input);
+
+	// The history starts at the '=' that broke the syntax: the tokens read before it are gone,
+	// and everything after it is echoed with the whitespace removed.
+	EXPECT_THAT(log, testing::HasSubstr("[WARNING] Broken token syntax at =b=c}"));
+	EXPECT_THAT(log, testing::Not(testing::HasSubstr("Broken token syntax at key")));
+}
+
+
+TEST(Parser_Tests, BrokenTokenWarningKeepsNestedBracesInTheRestOfTheBlock)
+{
+	std::stringstream input{"key = { a = b = { c } }"};
+	commonItems::parser parser;
+
+	const auto log = parseAndCaptureLog(parser, input);
+
+	EXPECT_THAT(log, testing::HasSubstr("[WARNING] Broken token syntax at =b={c}}"));
+}
+
+
+TEST(Parser_Tests, BrokenTokenWarningDoesNotEchoTheBlockOpener)
+{
+	std::stringstream input{"= { a = b }"};
+	commonItems::parser parser;
+
+	const auto log = parseAndCaptureLog(parser, input);
+
+	// A bare block opened by "= {" used to seed the history with the opener, which is now gone.
+	EXPECT_THAT(log, testing::HasSubstr("[WARNING] Broken token syntax at =b}"));
+	EXPECT_THAT(log, testing::Not(testing::HasSubstr("Broken token syntax at ={a=")));
+}
