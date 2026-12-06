@@ -1,8 +1,10 @@
 #include "Date.h"
 #include "OSCompatibilityLayer.h"
 #include "StringUtils.h"
+#include <algorithm>
 #include <array>
-#include <vector>
+#include <charconv>
+#include <string_view>
 
 
 
@@ -25,6 +27,58 @@ const std::array days_by_month{
 	 365, // End of year
 };
 
+constexpr std::size_t maxDateElements = 3;
+
+
+// Number of dot separated elements, matching std::getline(stream, token, '.').
+[[nodiscard]] std::size_t countDateElements(const std::string& init)
+{
+	if (init.empty())
+	{
+		return 0;
+	}
+
+	auto count = static_cast<std::size_t>(1) + static_cast<std::size_t>(std::ranges::count(init, '.'));
+	if (init.back() == '.')
+	{
+		--count;
+	}
+	return count;
+}
+
+
+// Writes the leading elements into the provided array, ignoring anything past it.
+void splitDateElements(const std::string& init, std::array<std::string_view, maxDateElements>& elements)
+{
+	std::size_t start = 0;
+	for (std::size_t index = 0; index < elements.size(); ++index)
+	{
+		const auto dot = init.find('.', start);
+		const auto end = dot == std::string::npos ? init.size() : dot;
+		elements[index] = std::string_view(init).substr(start, end - start);
+		if (dot == std::string::npos || dot + 1 >= init.size())
+		{
+			return;
+		}
+		start = dot + 1;
+	}
+}
+
+
+// Equivalent to std::stoi for a whole element, but without allocating a std::string.
+// Returns false where std::stoi would throw, so the caller can fall back and keep the exact message.
+[[nodiscard]] bool tryParseDateElement(const std::string_view element, int& value)
+{
+	if (element.empty())
+	{
+		return false;
+	}
+
+	const auto* const end = element.data() + element.size();
+	const auto [pointer, error] = std::from_chars(element.data(), end, value);
+	return error == std::errc() && pointer == end;
+}
+
 } // namespace
 
 
@@ -35,44 +89,65 @@ int CommonItems::DaysInMonth(int month)
 }
 
 
-std::vector<std::string> getDateElementStrings(const std::string& s)
-{
-	std::vector<std::string> tokens;
-	std::string token;
-	std::istringstream tokenStream(s);
-	while (std::getline(tokenStream, token, '.'))
-	{
-		tokens.push_back(token);
-	}
-	return tokens;
-}
-
-
 date::date(std::string init, const bool AUC)
 {
 	init = commonItems::remQuotes(init);
 
-	std::vector<std::string> dateElements = getDateElementStrings(init);
 	try
 	{
-		if (dateElements.size() >= 3)
+		const auto elementCount = countDateElements(init);
+		if (elementCount == 0)
 		{
-			year = std::stoi(dateElements[0]);
-			month = std::stoi(dateElements[1]);
-			day = std::stoi(dateElements[2]);
-		}
-		else if (dateElements.size() == 2)
-		{
-			year = std::stoi(dateElements[0]);
-			month = std::stoi(dateElements[1]);
-		}
-		else if (dateElements.size() == 1)
-		{
-			year = std::stoi(dateElements[0]);
+			Log(LogLevel::Warning) << "Problem constructing date: at least a year should be provided!";
 		}
 		else
 		{
-			Log(LogLevel::Warning) << "Problem constructing date: at least a year should be provided!";
+			const auto elementsToRead = std::min(elementCount, maxDateElements);
+			std::array<std::string_view, maxDateElements> elements;
+			splitDateElements(init, elements);
+
+			// Parse into locals first, so the fast path matches the partial assignment of the original.
+			std::array elementsToAssign{year, month, day};
+			auto fastPathSucceeded = true;
+			for (std::size_t i = 0; i < elementsToRead; ++i)
+			{
+				if (!tryParseDateElement(elements[i], elementsToAssign[i]))
+				{
+					fastPathSucceeded = false;
+					break;
+				}
+			}
+
+			if (fastPathSucceeded)
+			{
+				if (elementsToRead > 0)
+				{
+					year = elementsToAssign[0];
+				}
+				if (elementsToRead > 1)
+				{
+					month = elementsToAssign[1];
+				}
+				if (elementsToRead > 2)
+				{
+					day = elementsToAssign[2];
+				}
+			}
+			else if (elementCount >= 3)
+			{
+				year = std::stoi(std::string(elements[0]));
+				month = std::stoi(std::string(elements[1]));
+				day = std::stoi(std::string(elements[2]));
+			}
+			else if (elementCount == 2)
+			{
+				year = std::stoi(std::string(elements[0]));
+				month = std::stoi(std::string(elements[1]));
+			}
+			else
+			{
+				year = std::stoi(std::string(elements[0]));
+			}
 		}
 	}
 	catch (std::exception& e)
