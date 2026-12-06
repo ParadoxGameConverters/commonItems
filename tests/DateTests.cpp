@@ -462,3 +462,102 @@ TEST(Date_Tests, IncompleteDateElementsDefaultTo1)
 	ASSERT_EQ("1450.1.1", date("1450.").toString());
 	ASSERT_EQ("1450.1.1", date("1450").toString());
 }
+
+
+TEST(Date_Tests, TrailingDotAfterDayIsIgnored)
+{
+	ASSERT_EQ("1450.10.7", date("1450.10.7.").toString());
+}
+
+
+TEST(Date_Tests, ElementsAfterDayAreIgnored)
+{
+	ASSERT_EQ("1450.10.7", date("1450.10.7.3").toString());
+	ASSERT_EQ("1450.10.7", date("1450.10.7.3.2.").toString());
+}
+
+
+TEST(Date_Tests, EmptyMonthKeepsParsedYearAndLogsWarning)
+{
+	const std::stringstream log;
+	auto* const stdOutBuf = std::cout.rdbuf();
+	std::cout.rdbuf(log.rdbuf());
+
+	const date testDate("1450..7");
+
+	std::cout.rdbuf(stdOutBuf);
+
+	EXPECT_EQ("1450.1.1", testDate.toString());
+	EXPECT_THAT(log.str(), testing::HasSubstr("[WARNING] Problem constructing date from string \"1450..7\":"));
+}
+
+
+TEST(Date_Tests, DoubleTrailingDotCountsAsEmptyMonth)
+{
+	const std::stringstream log;
+	auto* const stdOutBuf = std::cout.rdbuf();
+	std::cout.rdbuf(log.rdbuf());
+
+	const date testDate("1450..");
+
+	std::cout.rdbuf(stdOutBuf);
+
+	EXPECT_EQ("1450.1.1", testDate.toString());
+	EXPECT_THAT(log.str(), testing::HasSubstr("[WARNING] Problem constructing date from string \"1450..\":"));
+}
+
+
+TEST(Date_Tests, LeadingWhitespaceInElementsIsSkipped)
+{
+	ASSERT_EQ("5.6.7", date(" 5. 6. 7").toString());
+}
+
+
+TEST(Date_Tests, LeadingPlusSignInElementsIsAccepted)
+{
+	ASSERT_EQ("5.6.7", date("+5.+6.+7").toString());
+	ASSERT_EQ("5.1.1", date("+5").toString());
+}
+
+
+TEST(Date_Tests, TrailingCharactersInElementsAreIgnored)
+{
+	ASSERT_EQ("1450.10.7", date("1450x.10y.7\r").toString());
+}
+
+
+TEST(Date_Tests, OverflowingYearLogsWarningAndKeepsDefault)
+{
+	const std::stringstream log;
+	auto* const stdOutBuf = std::cout.rdbuf();
+	std::cout.rdbuf(log.rdbuf());
+
+	const date testDate("99999999999.10.7");
+
+	std::cout.rdbuf(stdOutBuf);
+
+	EXPECT_EQ("1.1.1", testDate.toString());
+	EXPECT_THAT(log.str(), testing::HasSubstr("[WARNING] Problem constructing date from string \"99999999999.10.7\":"));
+}
+
+
+TEST(Date_Tests, OverflowingMonthKeepsParsedYearAndLogsWarning)
+{
+	const std::stringstream log;
+	auto* const stdOutBuf = std::cout.rdbuf();
+	std::cout.rdbuf(log.rdbuf());
+
+	const date testDate("1450.99999999999.7");
+
+	std::cout.rdbuf(stdOutBuf);
+
+	EXPECT_EQ("1450.1.1", testDate.toString());
+	EXPECT_THAT(log.str(), testing::HasSubstr("[WARNING] Problem constructing date from string \"1450.99999999999.7\":"));
+}
+
+
+TEST(Date_Tests, IntLimitsCanBeParsed)
+{
+	ASSERT_EQ(2147483647, date("2147483647.1.1").getYear());
+	ASSERT_EQ(-2147483648, date("-2147483648.1.1").getYear());
+}
