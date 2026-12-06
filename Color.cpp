@@ -13,6 +13,58 @@
 
 
 
+namespace
+{
+
+// Value of a single hex digit, or -1 when the character is not one.
+[[nodiscard]] int hexDigitToInt(const char character)
+{
+	if (character >= '0' && character <= '9')
+	{
+		return character - '0';
+	}
+	if (character >= 'A' && character <= 'F')
+	{
+		return character - 'A' + 10;
+	}
+	if (character >= 'a' && character <= 'f')
+	{
+		return character - 'a' + 10;
+	}
+	return -1;
+}
+
+
+// Equivalent to std::stoi(pair, nullptr, 16) for a hex pair, without the substring.
+// Returns false wherever std::stoi could disagree, so the caller can fall back and keep its exceptions.
+[[nodiscard]] bool tryParseHexByte(const char highCharacter, const char lowCharacter, int& value)
+{
+	const auto high = hexDigitToInt(highCharacter);
+	const auto low = hexDigitToInt(lowCharacter);
+	if (high < 0 || low < 0)
+	{
+		return false;
+	}
+
+	value = (high << 4) | low;
+	return true;
+}
+
+
+[[nodiscard]] int parseHexByte(const std::string& hex, const std::size_t offset)
+{
+	int value = 0;
+	if (!tryParseHexByte(hex[offset], hex[offset + 1], value))
+	{
+		value = std::stoi(hex.substr(offset, 2), nullptr, 16); // keeps std::stoi's exception for invalid digits
+	}
+	return value;
+}
+
+} // namespace
+
+
+
 commonItems::Color::Color(std::array<int, 3> rgbComponents): rgbComponents(rgbComponents)
 {
 	for (auto& component: this->rgbComponents)
@@ -240,9 +292,9 @@ commonItems::Color commonItems::Color::Factory::getColor(std::istream& theStream
 		{
 			throw std::runtime_error("Color has wrong number of digits");
 		}
-		const auto r = std::stoi(hex.substr(0, 2), nullptr, 16);
-		const auto g = std::stoi(hex.substr(2, 2), nullptr, 16);
-		const auto b = std::stoi(hex.substr(4, 2), nullptr, 16);
+		const auto r = parseHexByte(hex, 0);
+		const auto g = parseHexByte(hex, 2);
+		const auto b = parseHexByte(hex, 4);
 		return Color(std::array{r, g, b});
 	}
 	if (token == "hsv" || token == "HSV")
