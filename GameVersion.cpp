@@ -4,6 +4,7 @@
 #include <charconv>
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <string_view>
 
 #include "CommonRegexes.h"
@@ -21,13 +22,19 @@ namespace
 {
 
 // Equivalent to std::stoi for a whole element, but without allocating a std::string.
-// Returns false wherever std::stoi could disagree, so the caller can fall back and keep its exceptions.
-[[nodiscard]] bool tryParseVersionPart(const std::string_view element, int& value)
+// Returns nullopt wherever std::stoi could disagree, so the caller can fall back and keep its exceptions.
+[[nodiscard]] std::optional<int> tryParseVersionPart(const std::string_view element)
 {
 	const auto* const begin = element.data();
 	const auto* const end = begin + element.size();
+	int value = 0;
 	const auto [pointer, error] = std::from_chars(begin, end, value);
-	return error == std::errc() && pointer != begin;
+	if (error != std::errc() || pointer == begin)
+	{
+		return std::nullopt;
+	}
+
+	return value;
 }
 
 } // namespace
@@ -48,12 +55,7 @@ GameVersion::GameVersion(std::string version)
 		const auto dot = remaining.find_first_of('.');
 		const auto element = remaining.substr(0, dot);
 
-		int parsedPart = 0;
-		if (!tryParseVersionPart(element, parsedPart))
-		{
-			parsedPart = std::stoi(std::string(element)); // reproduces std::stoi's exceptions exactly
-		}
-		*part = parsedPart;
+		*part = tryParseVersionPart(element).value_or(std::stoi(std::string(element)));
 
 		if (dot == std::string_view::npos)
 		{
