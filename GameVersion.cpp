@@ -55,7 +55,15 @@ GameVersion::GameVersion(std::string version)
 		const auto dot = remaining.find_first_of('.');
 		const auto element = remaining.substr(0, dot);
 
-		*part = tryParseVersionPart(element).value_or(std::stoi(std::string(element)));
+		// Not value_or(std::stoi(...)): its argument is evaluated before the call, so std::stoi would run on every part.
+		if (const auto parsedPart = tryParseVersionPart(element); parsedPart)
+		{
+			*part = *parsedPart;
+		}
+		else
+		{
+			*part = std::stoi(std::string(element)); // reproduces std::stoi's exceptions exactly
+		}
 
 		if (dot == std::string_view::npos)
 		{
