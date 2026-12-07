@@ -7,6 +7,7 @@
 #include <chrono>
 #include <cmath>
 #include <iomanip>
+#include <optional>
 #include <random>
 #include <regex>
 #include <sstream>
@@ -36,7 +37,7 @@ namespace
 
 
 // Equivalent to std::stoi(pair, nullptr, 16) for a hex pair, without the substring.
-// Returns false wherever std::stoi could disagree, so the caller can fall back and keep its exceptions.
+// Returns nullopt wherever std::stoi could disagree, so the caller can fall back and keep its exceptions.
 [[nodiscard]] std::optional<int> tryParseHexByte(const char highCharacter, const char lowCharacter)
 {
 	const auto high = hexDigitToInt(highCharacter);
@@ -52,7 +53,11 @@ namespace
 
 [[nodiscard]] int parseHexByte(const std::string& hex, const std::size_t offset)
 {
-	return tryParseHexByte(hex[offset], hex[offset + 1], value).value_or(std::stoi(hex.substr(offset, 2), nullptr, 16));
+	if (const auto value = tryParseHexByte(hex[offset], hex[offset + 1]))
+	{
+		return *value;
+	}
+	return std::stoi(hex.substr(offset, 2), nullptr, 16); // keeps std::stoi's exception for invalid digits
 }
 
 } // namespace
