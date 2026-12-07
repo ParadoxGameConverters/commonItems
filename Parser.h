@@ -9,6 +9,7 @@
 #include <regex>
 #include <set>
 #include <string>
+#include <string_view>
 
 
 
@@ -60,7 +61,15 @@ class parser
 
 	std::map<std::string, parsingFunctionStreamOnly> registeredKeywordStringsStreamOnly;
 	std::map<std::string, parsingFunction> registeredKeywordStrings;
-	std::vector<std::pair<std::regex, parsingFunction>> generatedRegexes;
+	// The patterns from CommonRegexes.h are matched by hand-written functions that agree with std::regex on them, as std::regex is
+	// slow to build and to match. Any other pattern is compiled and matched by std::regex.
+	struct registeredRegex
+	{
+		bool (*commonMatcher)(std::string_view) = nullptr;
+		std::regex regex;
+		parsingFunction function;
+	};
+	std::vector<registeredRegex> generatedRegexes;
 
 	std::optional<std::string> scalar; // the lone value we found where a block should have been.
 };
