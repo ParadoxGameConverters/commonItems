@@ -572,3 +572,93 @@ TEST(GameVersion_Tests, extractVersionFromBranchTxtReturnsNulloptForNonsenseFile
 
 	EXPECT_EQ(std::nullopt, version);
 }
+
+
+TEST(GameVersion_Tests, GameVersionStringSkipsLeadingWhitespaceAndPlusSigns)
+{
+	const GameVersion version(" 1.+2. 3.+4");
+
+	EXPECT_EQ("1.2.3.4", version.toShortString());
+}
+
+
+TEST(GameVersion_Tests, GameVersionStringIgnoresTrailingCharactersInParts)
+{
+	const GameVersion version("1x.2y.3z.4\r");
+
+	EXPECT_EQ("1.2.3.4", version.toShortString());
+}
+
+
+TEST(GameVersion_Tests, GameVersionStringAcceptsNegativeParts)
+{
+	const GameVersion version("-1.-2");
+
+	EXPECT_EQ("-1.-2", version.toShortString());
+}
+
+
+TEST(GameVersion_Tests, GameVersionStringIgnoresPartsAfterFourth)
+{
+	const GameVersion version("1.2.3.4.5.6");
+
+	EXPECT_EQ("1.2.3.4", version.toShortString());
+}
+
+
+TEST(GameVersion_Tests, GameVersionStringWithTrailingDotThrows)
+{
+	EXPECT_THROW(GameVersion("1.2."), std::invalid_argument);
+}
+
+
+TEST(GameVersion_Tests, GameVersionStringWithEmptyPartThrows)
+{
+	EXPECT_THROW(GameVersion("1..3"), std::invalid_argument);
+}
+
+
+TEST(GameVersion_Tests, GameVersionStringWithNonNumericPartThrows)
+{
+	EXPECT_THROW(GameVersion("1.beta"), std::invalid_argument);
+}
+
+
+TEST(GameVersion_Tests, GameVersionStringWithOverflowingPartThrows)
+{
+	EXPECT_THROW(GameVersion("1.99999999999"), std::out_of_range);
+}
+
+
+TEST(GameVersion_Tests, GameVersionStringAcceptsIntLimits)
+{
+	const GameVersion version("2147483647.-2147483648");
+
+	EXPECT_EQ("2147483647.-2147483648", version.toShortString());
+}
+
+
+TEST(GameVersion_Tests, ShortNameSkipsMissingParts)
+{
+	const GameVersion version1(1, std::nullopt, 3, std::nullopt);
+	const GameVersion version2(1, 2, std::nullopt, 4);
+	const GameVersion version3(std::nullopt, 2, 3, 4);
+
+	EXPECT_EQ("1.3", version1.toShortString());
+	EXPECT_EQ("1.2.4", version2.toShortString());
+	EXPECT_EQ(".2.3.4", version3.toShortString());
+}
+
+
+TEST(GameVersion_Tests, WildCardStopsAtFirstMissingPart)
+{
+	const GameVersion version1(1, std::nullopt, 3, std::nullopt);
+	const GameVersion version2(1, 2, std::nullopt, 4);
+	const GameVersion version3(std::nullopt, 2, 3, 4);
+	const GameVersion version4(1, 2, 3, std::nullopt);
+
+	EXPECT_EQ("1.*", version1.toWildCard());
+	EXPECT_EQ("1.2.*", version2.toWildCard());
+	EXPECT_EQ("*", version3.toWildCard());
+	EXPECT_EQ("1.2.3.*", version4.toWildCard());
+}
