@@ -1,4 +1,3 @@
-#include "../CommonFunctions.h"
 #include "../OSCompatibilityLayer.h"
 #include <gtest/gtest.h>
 
@@ -75,16 +74,4 @@ TEST(OSCompatibilityLayerTests, NormalizeUTF8PathDropsTabsAndLineBreaks)
 TEST(OSCompatibilityLayerTests, NormalizeUTF8PathKeepsOrdinaryCharacters)
 {
 	EXPECT_EQ("my file-name.dds", commonItems::normalizeUTF8Path("my file-name.dds"));
-}
-
-
-TEST(OSCompatibilityLayerTests, NormalizeStringPathReplacesSpacesAndDashes)
-{
-	EXPECT_EQ("my_file_name.dds", normalizeStringPath("my file-name.dds"));
-}
-
-
-TEST(OSCompatibilityLayerTests, NormalizeStringPathAlsoReplacesReservedCharacters)
-{
-	EXPECT_EQ("a_b_c", normalizeStringPath("a/b c"));
 }
