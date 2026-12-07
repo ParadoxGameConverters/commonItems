@@ -52,12 +52,7 @@ namespace
 
 [[nodiscard]] int parseHexByte(const std::string& hex, const std::size_t offset)
 {
-	int value = 0;
-	if (!tryParseHexByte(hex[offset], hex[offset + 1], value))
-	{
-		value = std::stoi(hex.substr(offset, 2), nullptr, 16); // keeps std::stoi's exception for invalid digits
-	}
-	return value;
+	return tryParseHexByte(hex[offset], hex[offset + 1], value).value_or(std::stoi(hex.substr(offset, 2), nullptr, 16));
 }
 
 } // namespace
