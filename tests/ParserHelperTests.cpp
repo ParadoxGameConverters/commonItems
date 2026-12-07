@@ -129,6 +129,16 @@ TEST(ParserHelper_Tests, IgnoreObjectIgnoresBracedItemWithQuotedAndCommentedBrac
 	ASSERT_EQ(" More text", std::string{buffer});
 }
 
+TEST(ParserHelper_Tests, IgnoreItemLeavesStreamAtEndOfUnclosedBlock)
+{
+	std::stringstream input{"= { text = \"unclosed { quote\" nested = { value = 1 }"};
+	input >> std::noskipws;
+	commonItems::ignoreItem("unused", input);
+
+	EXPECT_TRUE(input.eof());
+	EXPECT_TRUE(input.fail());
+}
+
 class Foo: commonItems::parser
 {
   public:

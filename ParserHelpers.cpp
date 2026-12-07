@@ -17,6 +17,21 @@ std::string getNextLexeme(std::istream& theStream);
 namespace
 {
 
+// Takes the next character straight from the stream buffer. Formatted extraction (theStream >> inputChar) pays for a sentry on every
+// character, which is most of the cost of skipping a block. At the end, the stream gets eofbit and failbit, as extraction would set them.
+[[nodiscard]] bool readCharacter(std::istream& theStream, char& inputChar)
+{
+	const auto nextCharacter = theStream.rdbuf()->sbumpc();
+	if (nextCharacter == std::char_traits<char>::eof())
+	{
+		theStream.setstate(std::ios::eofbit | std::ios::failbit);
+		return false;
+	}
+	inputChar = static_cast<char>(nextCharacter);
+	return true;
+}
+
+
 // Moves the stream to the character after the next newline.
 void skipRestOfLine(std::istream& theStream)
 {
@@ -31,7 +46,7 @@ void skipQuotedString(std::istream& theStream)
 	char previousCharacter = '\0';
 
 	char inputChar;
-	while (theStream >> inputChar)
+	while (readCharacter(theStream, inputChar))
 	{
 		if (inputChar == '"' && previousCharacter != '\\')
 		{
@@ -49,7 +64,7 @@ void skipLiteralQuote(std::istream& theStream)
 	char previousCharacter = '\0';
 
 	char inputChar;
-	while (theStream >> inputChar)
+	while (readCharacter(theStream, inputChar))
 	{
 		if (inputChar == '"' && previousCharacter == ')')
 		{
@@ -102,7 +117,7 @@ void skipBracedItem(std::istream& theStream, int braceDepth)
 	char previousCharacter = '\0';
 
 	char inputChar;
-	while (theStream >> inputChar)
+	while (readCharacter(theStream, inputChar))
 	{
 		if (skipQuoteOpenedHere(inputChar, charactersInToken, previousCharacter, theStream))
 		{
