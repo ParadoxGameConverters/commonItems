@@ -37,17 +37,16 @@ namespace
 
 // Equivalent to std::stoi(pair, nullptr, 16) for a hex pair, without the substring.
 // Returns false wherever std::stoi could disagree, so the caller can fall back and keep its exceptions.
-[[nodiscard]] bool tryParseHexByte(const char highCharacter, const char lowCharacter, int& value)
+[[nodiscard]] std::optional<int> tryParseHexByte(const char highCharacter, const char lowCharacter)
 {
 	const auto high = hexDigitToInt(highCharacter);
 	const auto low = hexDigitToInt(lowCharacter);
 	if (high < 0 || low < 0)
 	{
-		return false;
+		return std::nullopt;
 	}
 
-	value = (high << 4) | low;
-	return true;
+	return (high << 4) | low;
 }
 
 
