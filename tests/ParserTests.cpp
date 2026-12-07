@@ -751,8 +751,7 @@ TEST(Parser_Tests, FloatRegexesMatchAsStdRegexDoes)
 
 TEST(Parser_Tests, StringRegexesMatchAsStdRegexDoes)
 {
-	const std::vector<std::string>
-		 lexemes{"word", "with_underscore", "a^b", "a[b", "a]b", "a\"b", "\"quoted\"", "\"two words\"", "\"\"", "\xC3\xA9t\xC3\xA9"};
+	const std::vector<std::string> lexemes{"word", "with_underscore", "a^b", "a[b", "a]b", "a\"b", "\"quoted\"", "\"two words\"", "\"\"", "\xC3\xA9t\xC3\xA9"};
 	expectSameAsStdRegex(commonItems::stringRegex, lexemes);
 	expectSameAsStdRegex(commonItems::quotedStringRegex, lexemes);
 }
