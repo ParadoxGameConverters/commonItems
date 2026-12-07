@@ -53,7 +53,12 @@ namespace
 
 [[nodiscard]] int parseHexByte(const std::string& hex, const std::size_t offset)
 {
-	return tryParseHexByte(hex[offset], hex[offset + 1]).value_or(std::stoi(hex.substr(offset, 2), nullptr, 16));
+	// Not value_or(std::stoi(...)): its argument is evaluated before the call, so std::stoi would run on every byte.
+	if (const auto hexByte = tryParseHexByte(hex[offset], hex[offset + 1]); hexByte)
+	{
+		return *hexByte;
+	}
+	return std::stoi(hex.substr(offset, 2), nullptr, 16); // reproduces std::stoi's exceptions exactly
 }
 
 } // namespace
