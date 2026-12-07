@@ -65,12 +65,13 @@ class LocalizationDatabase
 		std::string language;
 	};
 
-	[[nodiscard]] KeyLocalizationPair DetermineKeyLocalizationPair(const std::string& line, std::string& current_language) const;
+	[[nodiscard]] static std::string_view StripLine(const std::string& line);
+	[[nodiscard]] bool UpdateLanguage(std::string_view line, std::string& current_language) const;
+	[[nodiscard]] static KeyLocalizationPair ExtractKeyLocalizationPair(std::string_view line);
 	int ScrapeFile(const std::filesystem::path& file_path);
 
 	std::string base_language_;
-	std::string base_language_header_;
-	std::vector<LanguageHeader> other_language_headers_;
+	std::vector<LanguageHeader> language_headers_;
 	std::map<std::string, LocalizationBlock> localizations_;
 };
 

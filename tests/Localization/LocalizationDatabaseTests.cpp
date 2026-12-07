@@ -175,6 +175,27 @@ TEST(Localization_LocalizationDatabase_Tests, LocalizationsFromUnsupportedLangua
 	EXPECT_FALSE(database.HasLocalization("KEY"));
 }
 
+TEST(Localization_LocalizationDatabase_Tests, UnsupportedLanguageHeaderClearsCurrentLanguage)
+{
+	commonItems::LocalizationDatabase database("base_language", {"second_language"});
+
+	std::stringstream input;
+	input << "l_base_language:\n";
+	input << R"( KEY:0 "base_value")";
+	input << "\nl_third_language:\n";
+	input << R"( KEY_TWO:0 "unsupported_value")";
+
+	std::stringstream log;
+	auto stdout_buf = std::cout.rdbuf();
+	std::cout.rdbuf(log.rdbuf());
+	const auto lines = database.ScrapeStream(input);
+	std::cout.rdbuf(stdout_buf);
+
+	EXPECT_EQ(lines, 1);
+	EXPECT_FALSE(database.HasLocalization("KEY_TWO"));
+	EXPECT_THAT(log.str(), testing::HasSubstr(R"([WARNING] Scraping loc line [ KEY_TWO:0 "unsupported_value"] without language specified!)"));
+}
+
 
 TEST(Localization_LocalizationDatabase_Tests, LocalizationsCanBeReadFromFilesystem)
 {

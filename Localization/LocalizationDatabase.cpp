@@ -17,11 +17,11 @@ using std::filesystem::u8path;
 commonItems::LocalizationDatabase::LocalizationDatabase(std::string base_language, std::vector<std::string> other_languages):
 	 base_language_(std::move(base_language))
 {
-	base_language_header_ = "l_" + base_language_ + ":";
-	other_language_headers_.reserve(other_languages.size());
+	language_headers_.reserve(other_languages.size() + 1);
+	language_headers_.push_back({.header = "l_" + base_language_ + ":", .language = base_language_});
 	for (auto& language: other_languages)
 	{
-		other_language_headers_.push_back({.header = "l_" + language + ":", .language = std::move(language)});
+		language_headers_.push_back({.header = "l_" + language + ":", .language = std::move(language)});
 	}
 }
 
@@ -54,11 +54,21 @@ int commonItems::LocalizationDatabase::ScrapeStream(std::istream& stream)
 	std::string line;
 	while (std::getline(stream, line))
 	{
-		const auto [key, localization] = DetermineKeyLocalizationPair(line, current_language);
-		if (current_language.empty())
+		const auto stripped_line = StripLine(line);
+		if (stripped_line.empty())
 		{
 			continue;
 		}
+		if (UpdateLanguage(stripped_line, current_language))
+		{
+			continue;
+		}
+		if (current_language.empty())
+		{
+			Log(LogLevel::Warning) << "Scraping loc line [" << line << "] without language specified!";
+			continue;
+		}
+		const auto [key, localization] = ExtractKeyLocalizationPair(stripped_line);
 		if (key.empty() || localization.empty())
 		{
 			continue;
@@ -103,8 +113,7 @@ void commonItems::LocalizationDatabase::AddOrModifyLocalizationBlock(const std::
 }
 
 
-commonItems::LocalizationDatabase::KeyLocalizationPair commonItems::LocalizationDatabase::DetermineKeyLocalizationPair(const std::string& line,
-	 std::string& current_language) const
+std::string_view commonItems::LocalizationDatabase::StripLine(const std::string& line)
 {
 	if (line.length() < 4)
 	{
@@ -122,39 +131,41 @@ commonItems::LocalizationDatabase::KeyLocalizationPair commonItems::Localization
 
 	const auto last_non_space = std::ranges::find_if_not(line.rbegin(), line.rend(), isspace);
 	const std::string_view stripped_line(first_non_space, last_non_space.base());
-	const auto separator_location = stripped_line.find_first_of(':');
+	return stripped_line;
+}
+
+
+bool commonItems::LocalizationDatabase::UpdateLanguage(std::string_view line, std::string& current_language) const
+{
+	if (!line.starts_with("l_"))
+	{
+		return false;
+	}
+
+	for (const auto& [header, language]: language_headers_)
+	{
+		if (line == header)
+		{
+			current_language = language;
+			return true;
+		}
+	}
+
+	current_language.clear();
+	return true;
+}
+
+
+commonItems::LocalizationDatabase::KeyLocalizationPair commonItems::LocalizationDatabase::ExtractKeyLocalizationPair(std::string_view line)
+{
+	const auto separator_location = line.find_first_of(':');
 	if (separator_location == std::string_view::npos)
 	{
 		return {};
 	}
 
-	if (stripped_line.starts_with("l_"))
-	{
-		if (stripped_line == base_language_header_)
-		{
-			current_language = base_language_;
-			return {};
-		}
-		for (const auto& [header, language]: other_language_headers_)
-		{
-			if (stripped_line == header)
-			{
-				current_language = language;
-				return {};
-			}
-		}
-
-		return {};
-	}
-
-	if (current_language.empty())
-	{
-		Log(LogLevel::Warning) << "Scraping loc line [" << line << "] without language specified!";
-		return {};
-	}
-
-	const auto key = stripped_line.substr(0, separator_location);
-	const auto new_line = stripped_line.substr(separator_location + 1);
+	const auto key = line.substr(0, separator_location);
+	const auto new_line = line.substr(separator_location + 1);
 	const auto quote_index = new_line.find_first_of('\"');
 	const auto quote_two_index = new_line.find_last_of('\"');
 	if (quote_index == std::string_view::npos || quote_two_index == std::string_view::npos || quote_two_index - quote_index == 0)
