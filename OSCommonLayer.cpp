@@ -24,21 +24,7 @@ namespace
 // Characters that are not valid in a normalized path and become underscores.
 [[nodiscard]] bool isReplacedCharacter(const char character)
 {
-	switch (character)
-	{
-		case '/':
-		case '\\':
-		case ':':
-		case '*':
-		case '?':
-		case '\"':
-		case '<':
-		case '>':
-		case '|':
-			return true;
-		default:
-			return false;
-	}
+    return character == '/' || character ==  '\\' || character == ':' || character == '*' || character == '?' || character == '\"' || character ==  '<' || character == '>' || character == '|';
 }
 
 
