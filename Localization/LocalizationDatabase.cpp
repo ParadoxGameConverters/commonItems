@@ -142,9 +142,21 @@ bool commonItems::LocalizationDatabase::UpdateLanguage(std::string_view line, st
 		return false;
 	}
 
+	// Only a bare "l_language:" line, optionally followed by a comment, is a header.
+	// Keys such as l_german:1 "Deutsch" also start with l_.
+	auto header_candidate = line.substr(0, line.find('#'));
+	while (!header_candidate.empty() && std::isspace(static_cast<unsigned char>(header_candidate.back())))
+	{
+		header_candidate.remove_suffix(1);
+	}
+	if (!header_candidate.ends_with(':'))
+	{
+		return false;
+	}
+
 	for (const auto& [header, language]: language_headers_)
 	{
-		if (line == header)
+		if (header_candidate == header)
 		{
 			current_language = language;
 			return true;
