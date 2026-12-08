@@ -14,11 +14,11 @@ using std::filesystem::u8path;
 
 
 
-commonItems::LocalizationDatabase::LocalizationDatabase(std::string base_language, std::vector<std::string> other_languages):
-	 base_language_(std::move(base_language))
+commonItems::LocalizationDatabase::LocalizationDatabase(std::string base_language, std::vector<std::string> other_languages)
 {
+	// The base language is always the first header.
 	language_headers_.reserve(other_languages.size() + 1);
-	language_headers_.push_back({.header = "l_" + base_language_ + ":", .language = base_language_});
+	language_headers_.push_back({.header = "l_" + base_language + ":", .language = std::move(base_language)});
 	for (auto& language: other_languages)
 	{
 		language_headers_.push_back({.header = "l_" + language + ":", .language = std::move(language)});
@@ -81,7 +81,7 @@ int commonItems::LocalizationDatabase::ScrapeStream(std::istream& stream)
 		}
 		else
 		{
-			LocalizationBlock new_block(key_string, base_language_);
+			LocalizationBlock new_block(key_string, language_headers_.front().language);
 			new_block.ModifyLocalization(current_language, std::string(localization));
 			localizations_.emplace(std::move(key_string), std::move(new_block));
 		}
