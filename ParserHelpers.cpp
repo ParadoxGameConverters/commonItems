@@ -40,7 +40,7 @@ void skipRestOfLine(std::istream& theStream)
 
 
 // Consumes a quoted string, with the stream positioned just after its opening quote.
-// Stops after the closing quote, which counts as the first character of the following token.
+// Stops after the closing quote, which ends the token, as it does for the lexer.
 void skipQuotedString(std::istream& theStream)
 {
 	char previousCharacter = '\0';
@@ -58,7 +58,8 @@ void skipQuotedString(std::istream& theStream)
 
 
 // Consumes an R"(...)" raw string, with the stream positioned just after its opening quote.
-// The literal ends on a quote preceded by a closing parenthesis. The optional delimiter sequence between the parentheses and quotes is not handled, raw strings that use a delimiter sequence will fail.
+// The literal ends on a quote preceded by a closing parenthesis. The optional delimiter sequence between the parentheses
+// and quotes is not handled, raw strings that use a delimiter sequence will fail.
 void skipLiteralQuote(std::istream& theStream)
 {
 	char previousCharacter = '\0';
@@ -121,7 +122,8 @@ void skipBracedItem(std::istream& theStream, int braceDepth)
 	{
 		if (skipQuoteOpenedHere(inputChar, charactersInToken, previousCharacter, theStream))
 		{
-			charactersInToken = 1;
+			// The closing quote ends the token, so the next character starts a new one: "a""{" is two quoted strings.
+			charactersInToken = 0;
 			previousCharacter = '"';
 			continue;
 		}

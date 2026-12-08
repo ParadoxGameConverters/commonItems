@@ -118,6 +118,40 @@ TEST(ParserHelper_Tests, IgnoreItemIgnoresBracedItemWithLiteralQuote)
 	ASSERT_EQ(" More text", std::string{buffer});
 }
 
+TEST(ParserHelper_Tests, IgnoreItemIgnoresBracedItemWithQuotedBracesRightAfterQuotedString)
+{
+	// Like the lexer, a closing quote ends the token, so "{" right after "a" is a quoted string of its own.
+	std::stringstream input{"= { text = \"a\"\"{\" nested = { value = 1 } } More text"};
+	input >> std::noskipws;
+	commonItems::ignoreItem("unused", input);
+
+	char buffer[256];
+	input.getline(buffer, sizeof buffer);
+	ASSERT_EQ(" More text", std::string{buffer});
+}
+
+TEST(ParserHelper_Tests, IgnoreItemIgnoresBracedItemWithLiteralQuoteRightAfterQuotedString)
+{
+	std::stringstream input{"= { text = \"a\"R\"(raw { brace)\" nested = { value = 1 } } More text"};
+	input >> std::noskipws;
+	commonItems::ignoreItem("unused", input);
+
+	char buffer[256];
+	input.getline(buffer, sizeof buffer);
+	ASSERT_EQ(" More text", std::string{buffer});
+}
+
+TEST(ParserHelper_Tests, IgnoreObjectIgnoresBracedItemWithQuotedBracesRightAfterQuotedString)
+{
+	std::stringstream input{"= { text = \"a\"\"}\" nested = { value = 1 } } More text"};
+	input >> std::noskipws;
+	commonItems::ignoreObject("unused", input);
+
+	char buffer[256];
+	input.getline(buffer, sizeof buffer);
+	ASSERT_EQ(" More text", std::string{buffer});
+}
+
 TEST(ParserHelper_Tests, IgnoreObjectIgnoresBracedItemWithQuotedAndCommentedBraces)
 {
 	std::stringstream input{"= { text = \"ignore { these } braces\" # } {\n nested = { value = 1 } } More text"};
