@@ -70,8 +70,7 @@ class LocalizationDatabase
 	[[nodiscard]] static KeyLocalizationPair ExtractKeyLocalizationPair(std::string_view line);
 	int ScrapeFile(const std::filesystem::path& file_path);
 
-	std::string base_language_;
-	std::vector<LanguageHeader> language_headers_;
+	std::vector<LanguageHeader> language_headers_; // base language first
 	std::map<std::string, LocalizationBlock> localizations_;
 };
 
