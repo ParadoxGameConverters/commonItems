@@ -5,7 +5,9 @@
 #include <gtest/gtest.h>
 #include <iterator>
 #include <map>
+#include <regex>
 #include <sstream>
+#include <vector>
 
 
 
@@ -698,6 +700,86 @@ TEST(Parser_Tests, LoneValuesOnExistsEqualsAreNoted)
 	EXPECT_EQ("none", *parser.getScalar());
 }
 
+namespace
+{
+// Whether a parser with only this regex registered hands the lexeme to it.
+bool parserMatches(const std::string& pattern, const std::string& lexeme)
+{
+	auto matched = false;
+	commonItems::parser parser;
+	parser.registerRegex(pattern, [&matched]([[maybe_unused]] const std::string& unused, [[maybe_unused]] std::istream& theStream) {
+		matched = true;
+	});
+	std::stringstream input{lexeme};
+	parser.parseStream(input);
+	return matched;
+}
+
+void expectSameAsStdRegex(const std::string& pattern, const std::vector<std::string>& lexemes)
+{
+	// The parser tries the lexeme as it is, then a quoted one without its quotes.
+	const std::regex regex(pattern);
+	for (const auto& lexeme: lexemes)
+	{
+		const auto quoted = lexeme.size() >= 2 && lexeme.starts_with('"') && lexeme.ends_with('"');
+		const auto expected = std::regex_match(lexeme, regex) || (quoted && std::regex_match(lexeme.substr(1, lexeme.size() - 2), regex));
+		EXPECT_EQ(expected, parserMatches(pattern, lexeme)) << pattern << " on " << lexeme;
+	}
+}
+} // namespace
+
+TEST(Parser_Tests, CatchallRegexMatchesAsStdRegexDoes)
+{
+	expectSameAsStdRegex(commonItems::catchallRegex,
+		 {"key", "123", "-1.5", "a^b", "a?b", "\"quoted { = } text\"", "\"x\"", "\"\"", "R\"(raw)\"", "\xC3\xA9t\xC3\xA9"});
+}
+
+TEST(Parser_Tests, IntegerRegexesMatchAsStdRegexDoes)
+{
+	const std::vector<std::string> lexemes{"0", "123", "-123", "-", "--1", "1-", "12.5", "\"42\"", "\"-42\"", "\"\"", "\"4 2\"", "x1"};
+	expectSameAsStdRegex(commonItems::integerRegex, lexemes);
+	expectSameAsStdRegex(commonItems::quotedIntegerRegex, lexemes);
+}
+
+TEST(Parser_Tests, FloatRegexesMatchAsStdRegexDoes)
+{
+	const std::vector<std::string> lexemes{"1", "-1", "1.5", "-1.25", "12x34", "1:2", "1.", ".5", "1.5.5", "1..5", "\"1.5\"", "\"12x34\"", "\"-\"", "abc"};
+	expectSameAsStdRegex(commonItems::floatRegex, lexemes);
+	expectSameAsStdRegex(commonItems::quotedFloatRegex, lexemes);
+}
+
+TEST(Parser_Tests, StringRegexesMatchAsStdRegexDoes)
+{
+	const std::vector<std::string> lexemes{"word", "with_underscore", "a^b", "a[b", "a]b", "a\"b", "\"quoted\"", "\"two words\"", "\"\"", "\xC3\xA9t\xC3\xA9"};
+	expectSameAsStdRegex(commonItems::stringRegex, lexemes);
+	expectSameAsStdRegex(commonItems::quotedStringRegex, lexemes);
+}
+
+TEST(Parser_Tests, CaretIsAnOrdinaryCharacterInCatchallAndStringRegexes)
+{
+	EXPECT_TRUE(parserMatches(commonItems::catchallRegex, "a^b"));
+	EXPECT_TRUE(parserMatches(commonItems::stringRegex, "a^b"));
+	EXPECT_FALSE(parserMatches(commonItems::catchallRegex, "a?b"));
+	EXPECT_FALSE(parserMatches(commonItems::stringRegex, "a[b"));
+	EXPECT_FALSE(parserMatches(commonItems::stringRegex, "a]b"));
+}
+
+TEST(Parser_Tests, FloatRegexesNeedADotBetweenTheDigits)
+{
+	EXPECT_TRUE(parserMatches(commonItems::floatRegex, "-12.34"));
+	EXPECT_TRUE(parserMatches(commonItems::quotedFloatRegex, "\"12.34\""));
+	EXPECT_FALSE(parserMatches(commonItems::floatRegex, "12x34"));
+	EXPECT_FALSE(parserMatches(commonItems::floatRegex, "1:2"));
+	EXPECT_FALSE(parserMatches(commonItems::quotedFloatRegex, "\"12x34\""));
+}
+
+TEST(Parser_Tests, OtherRegexesStillGoThroughStdRegex)
+{
+	EXPECT_TRUE(parserMatches("SAV.*", "SAV0100"));
+	EXPECT_FALSE(parserMatches("SAV.*", "save"));
+	EXPECT_TRUE(parserMatches(commonItems::dateRegex, "1444.11.11"));
+}
+
 
 TEST(Parser_Tests, LexerSkipsCommentBetweenTokens)
 {
@@ -722,6 +804,106 @@ TEST(Parser_Tests, LexerSkipsCommentThatEndsTheStream)
 	EXPECT_EQ("value", *first);
 
 	EXPECT_FALSE(commonItems::parser::getNextTokenWithoutMatching(input).has_value());
+}
+
+
+TEST(Parser_Tests, LexerSkipsLoneHashThatEndsTheStream)
+{
+	std::stringstream input{"value #"};
+
+	const auto first = commonItems::parser::getNextTokenWithoutMatching(input);
+	ASSERT_TRUE(first.has_value());
+	EXPECT_EQ("value", *first);
+
+	EXPECT_FALSE(commonItems::parser::getNextTokenWithoutMatching(input).has_value());
+	EXPECT_TRUE(input.eof());
+}
+
+
+TEST(Parser_Tests, LexerKeepsHashInsideQuotes)
+{
+	std::stringstream input{"\"a # not a comment\" next"};
+
+	const auto first = commonItems::parser::getNextTokenWithoutMatching(input);
+	ASSERT_TRUE(first.has_value());
+	EXPECT_EQ("\"a # not a comment\"", *first);
+
+	const auto second = commonItems::parser::getNextTokenWithoutMatching(input);
+	ASSERT_TRUE(second.has_value());
+	EXPECT_EQ("next", *second);
+}
+
+
+TEST(Parser_Tests, LexerSkipsCommentsWithWindowsLineEndings)
+{
+	std::stringstream input{"first # a comment\r\nsecond # another one\r\n\r\nthird"};
+
+	const auto first = commonItems::parser::getNextTokenWithoutMatching(input);
+	ASSERT_TRUE(first.has_value());
+	EXPECT_EQ("first", *first);
+
+	const auto second = commonItems::parser::getNextTokenWithoutMatching(input);
+	ASSERT_TRUE(second.has_value());
+	EXPECT_EQ("second", *second);
+
+	const auto third = commonItems::parser::getNextTokenWithoutMatching(input);
+	ASSERT_TRUE(third.has_value());
+	EXPECT_EQ("third", *third);
+}
+
+
+TEST(Parser_Tests, LexerSkipsCommentsWithNonAsciiBytes)
+{
+	// UTF-8 "č", then 0xFF, which must not be taken for the end of the stream.
+	std::stringstream input{"first # \xC4\x8D \xFF \x80\nsecond"};
+
+	const auto first = commonItems::parser::getNextTokenWithoutMatching(input);
+	ASSERT_TRUE(first.has_value());
+	EXPECT_EQ("first", *first);
+
+	const auto second = commonItems::parser::getNextTokenWithoutMatching(input);
+	ASSERT_TRUE(second.has_value());
+	EXPECT_EQ("second", *second);
+}
+
+
+TEST(Parser_Tests, CommentsAfterValuesAreSkipped)
+{
+	std::stringstream input;
+	input << "first = value # a comment with { a brace\n";
+	input << "second = \"quoted # not a comment\" # a comment with } a brace\n";
+	input << "third = # a comment between the equals and the value\n";
+	input << "\tvalue3\n";
+	input << "fourth = { # a comment after the opening brace\n";
+	input << "\tvalue4 # a comment after a block member\n";
+	input << "} # a comment after the closing brace\n";
+	input << "#";
+
+	class Test: commonItems::parser
+	{
+	  public:
+		explicit Test(std::istream& stream)
+		{
+			registerRegex(commonItems::catchallRegex, [this](const std::string& keyword, std::istream& theStream) {
+				if (keyword == "fourth")
+				{
+					for (const auto& string: commonItems::getStrings(theStream))
+						values[keyword] += string + ";";
+				}
+				else
+					values[keyword] = commonItems::getString(theStream);
+			});
+			parseStream(stream);
+		}
+		std::map<std::string, std::string> values;
+	};
+	const auto test = Test(input);
+
+	EXPECT_THAT(test.values,
+		 testing::ElementsAre(testing::Pair("first", "value"),
+			  testing::Pair("fourth", "value4;"),
+			  testing::Pair("second", "quoted # not a comment"),
+			  testing::Pair("third", "value3")));
 }
 
 
@@ -778,4 +960,56 @@ TEST(Parser_Tests, BrokenTokenWarningDoesNotEchoTheBlockOpener)
 	// A bare block opened by "= {" used to seed the history with the opener, which is now gone.
 	EXPECT_THAT(log, testing::HasSubstr("[WARNING] Broken token syntax at =b}"));
 	EXPECT_THAT(log, testing::Not(testing::HasSubstr("Broken token syntax at ={a=")));
+}
+
+
+TEST(Parser_Tests, BrokenTokenWarningStopsAtTheEndOfAnUnclosedBlock)
+{
+	// A truncated file, or braces inside comments and strings, can leave the block open until the end of the stream.
+	std::stringstream input{"key = { a = b = { c"};
+	commonItems::parser parser;
+
+	const auto log = parseAndCaptureLog(parser, input);
+
+	EXPECT_THAT(log, testing::HasSubstr("[WARNING] Broken token syntax at =b={c"));
+	EXPECT_TRUE(input.eof());
+}
+
+
+TEST(Parser_Tests, LexerReturnsTokensLongerThanTheStreamBuffer)
+{
+	const std::string longToken(5000, 'x');
+	std::stringstream input{longToken};
+
+	const auto token = commonItems::parser::getNextTokenWithoutMatching(input);
+	ASSERT_TRUE(token.has_value());
+	EXPECT_EQ(longToken, *token);
+}
+
+
+TEST(Parser_Tests, LexerSkipsCommentsLongerThanTheStreamBuffer)
+{
+	std::stringstream input;
+	input << "first # " << std::string(4000, 'c') << "\nsecond";
+
+	const auto first = commonItems::parser::getNextTokenWithoutMatching(input);
+	ASSERT_TRUE(first.has_value());
+	EXPECT_EQ("first", *first);
+
+	const auto second = commonItems::parser::getNextTokenWithoutMatching(input);
+	ASSERT_TRUE(second.has_value());
+	EXPECT_EQ("second", *second);
+}
+
+
+TEST(Parser_Tests, LexerReportsEndOfStreamAfterTheLastToken)
+{
+	std::stringstream input{"token"};
+
+	const auto token = commonItems::parser::getNextTokenWithoutMatching(input);
+	ASSERT_TRUE(token.has_value());
+	EXPECT_EQ("token", *token);
+
+	EXPECT_TRUE(input.eof());
+	EXPECT_FALSE(commonItems::parser::getNextTokenWithoutMatching(input).has_value());
 }

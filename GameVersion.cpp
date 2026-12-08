@@ -1,7 +1,11 @@
 #include "GameVersion.h"
 
+#include <array>
+#include <charconv>
 #include <filesystem>
 #include <fstream>
+#include <optional>
+#include <string_view>
 
 #include "CommonRegexes.h"
 #include "OSCompatibilityLayer.h"
@@ -14,6 +18,28 @@ using std::filesystem::u8path;
 
 
 
+namespace
+{
+
+// Equivalent to std::stoi for a whole element, but without allocating a std::string.
+// Returns nullopt wherever std::stoi could disagree, so the caller can fall back and keep its exceptions.
+[[nodiscard]] std::optional<int> tryParseVersionPart(const std::string_view element)
+{
+	const auto* const begin = element.data();
+	const auto* const end = begin + element.size();
+	int value = 0;
+	const auto [pointer, error] = std::from_chars(begin, end, value);
+	if (error != std::errc() || pointer == begin)
+	{
+		return std::nullopt;
+	}
+
+	return value;
+}
+
+} // namespace
+
+
 GameVersion::GameVersion(std::string version)
 {
 	if (version.empty())
@@ -21,32 +47,30 @@ GameVersion::GameVersion(std::string version)
 		return;
 	}
 
-	auto dot = version.find_first_of('.');
-	firstPart = std::stoi(version.substr(0, dot));
-	if (dot == std::string::npos)
-	{
-		return;
-	}
+	std::array<std::optional<int>*, 4> parts{&firstPart, &secondPart, &thirdPart, &fourthPart};
+	std::string_view remaining(version);
 
-	version = version.substr(dot + 1, version.size());
-	dot = version.find_first_of('.');
-	secondPart = std::stoi(version.substr(0, dot));
-	if (dot == std::string::npos)
+	for (auto* const part: parts)
 	{
-		return;
-	}
+		const auto dot = remaining.find_first_of('.');
+		const auto element = remaining.substr(0, dot);
 
-	version = version.substr(dot + 1, version.size());
-	dot = version.find_first_of('.');
-	thirdPart = std::stoi(version.substr(0, dot));
-	if (dot == std::string::npos)
-	{
-		return;
-	}
+		// Not value_or(std::stoi(...)): its argument is evaluated before the call, so std::stoi would run on every part.
+		if (const auto parsedPart = tryParseVersionPart(element); parsedPart)
+		{
+			*part = *parsedPart;
+		}
+		else
+		{
+			*part = std::stoi(std::string(element)); // reproduces std::stoi's exceptions exactly
+		}
 
-	version = version.substr(dot + 1, version.size());
-	dot = version.find_first_of('.');
-	fourthPart = std::stoi(version.substr(0, dot));
+		if (dot == std::string_view::npos)
+		{
+			return;
+		}
+		remaining.remove_prefix(dot + 1);
+	}
 }
 
 GameVersion::GameVersion(std::istream& theStream)
@@ -302,44 +326,47 @@ std::string GameVersion::toString() const
 std::string GameVersion::toShortString() const
 {
 	std::string nameString;
-	if (fourthPart)
-		nameString = "." + std::to_string(*fourthPart);
-
-	if (thirdPart)
-		nameString = "." + std::to_string(*thirdPart) + nameString;
-
-	if (secondPart)
-		nameString = "." + std::to_string(*secondPart) + nameString;
-
 	if (firstPart)
-		nameString = std::to_string(*firstPart) + nameString;
+		nameString = std::to_string(*firstPart);
+	if (secondPart)
+		nameString += "." + std::to_string(*secondPart);
+	if (thirdPart)
+		nameString += "." + std::to_string(*thirdPart);
+	if (fourthPart)
+		nameString += "." + std::to_string(*fourthPart);
 
 	return nameString;
 }
 
 std::string GameVersion::toWildCard() const
 {
-	std::string nameString;
-	if (fourthPart)
-		nameString = "." + std::to_string(*fourthPart);
-	else if (thirdPart)
-		nameString = ".*";
+	if (!firstPart)
+	{
+		return "*";
+	}
 
-	if (thirdPart)
-		nameString = "." + std::to_string(*thirdPart) + nameString;
-	else if (secondPart)
-		nameString = ".*";
+	auto nameString = std::to_string(*firstPart);
+	if (!secondPart)
+	{
+		nameString += ".*";
+		return nameString;
+	}
 
-	if (secondPart)
-		nameString = "." + std::to_string(*secondPart) + nameString;
-	else if (firstPart)
-		nameString = ".*";
+	nameString += "." + std::to_string(*secondPart);
+	if (!thirdPart)
+	{
+		nameString += ".*";
+		return nameString;
+	}
 
-	if (firstPart)
-		nameString = std::to_string(*firstPart) + nameString;
-	else
-		nameString = "*";
+	nameString += "." + std::to_string(*thirdPart);
+	if (!fourthPart)
+	{
+		nameString += ".*";
+		return nameString;
+	}
 
+	nameString += "." + std::to_string(*fourthPart);
 	return nameString;
 }
 

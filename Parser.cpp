@@ -1,5 +1,7 @@
 #include "Parser.h"
 
+#include <algorithm>
+#include <array>
 #include <cctype>
 #include <filesystem>
 #include <fstream>
@@ -17,6 +19,31 @@ using std::filesystem::u8path;
 
 
 
+namespace
+{
+
+// Characters that can be appended to a lexeme without any special handling. Everything else -
+// whitespace, quotes, braces, operators, parentheses and the comment marker - takes the slow path,
+// so both paths behave identically.
+constexpr auto fastLexemeCharacters = [] {
+	std::array<bool, 256> table{};
+	table.fill(true);
+	for (const auto character: {'#', '"', '(', ')', '{', '}', '=', '?', ' ', '\t', '\n', '\v', '\f', '\r'})
+	{
+		table[static_cast<unsigned char>(character)] = false;
+	}
+	return table;
+}();
+
+[[nodiscard]] constexpr bool isFastLexemeCharacter(const char character)
+{
+	return fastLexemeCharacters[static_cast<unsigned char>(character)];
+}
+
+} // namespace
+
+
+
 namespace commonItems
 {
 std::string getNextLexeme(std::istream& theStream);
@@ -29,6 +56,104 @@ namespace
 void skipRestOfLine(std::istream& theStream)
 {
 	theStream.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+}
+
+// Hand-written matchers for the patterns in CommonRegexes.h. Each accepts exactly what std::regex_match accepts for its pattern.
+// '.' in ECMAScript matches anything but a line break.
+
+bool isLineBreak(const char character)
+{
+	return character == '\n' || character == '\r';
+}
+
+bool isQuoted(const std::string_view text)
+{
+	return text.size() >= 2 && text.front() == '"' && text.back() == '"';
+}
+
+std::string_view unquote(const std::string_view text)
+{
+	return text.substr(1, text.size() - 2);
+}
+
+bool hasOnlyDigits(const std::string_view text)
+{
+	return std::ranges::all_of(text, [](const unsigned char character) {
+		return std::isdigit(character) != 0;
+	});
+}
+
+// [^\?={}]+|".+"
+bool matchesCatchall(const std::string_view text)
+{
+	if (!text.empty() && text.find_first_of("?={}") == std::string_view::npos)
+		return true;
+	return text.size() >= 3 && isQuoted(text) && std::ranges::none_of(unquote(text), isLineBreak);
+}
+
+// -?\d+
+bool matchesInteger(std::string_view text)
+{
+	if (text.starts_with('-'))
+		text.remove_prefix(1);
+	return !text.empty() && hasOnlyDigits(text);
+}
+
+// "-?\d+"
+bool matchesQuotedInteger(const std::string_view text)
+{
+	return isQuoted(text) && matchesInteger(unquote(text));
+}
+
+// -?\d+(\.\d+)?
+bool matchesFloat(std::string_view text)
+{
+	if (text.starts_with('-'))
+		text.remove_prefix(1);
+	const auto integerPart = text.substr(0, text.find('.'));
+	if (integerPart.empty() || !hasOnlyDigits(integerPart))
+		return false;
+	if (integerPart.size() == text.size())
+		return true;
+	const auto fraction = text.substr(integerPart.size() + 1);
+	return !fraction.empty() && hasOnlyDigits(fraction);
+}
+
+// "-?\d+(\.\d+)?"
+bool matchesQuotedFloat(const std::string_view text)
+{
+	return isQuoted(text) && matchesFloat(unquote(text));
+}
+
+// [^[:s:]={}\[\]"]+
+bool matchesString(const std::string_view text)
+{
+	return !text.empty() && text.find_first_of(" \t\n\v\f\r={}[]\"") == std::string_view::npos;
+}
+
+// "[^\n"]+"
+bool matchesQuotedString(const std::string_view text)
+{
+	return text.size() >= 3 && isQuoted(text) && unquote(text).find_first_of("\n\"") == std::string_view::npos;
+}
+
+using matcherFunction = bool (*)(std::string_view);
+
+matcherFunction findCommonMatcher(const std::string& pattern)
+{
+	using namespace commonItems;
+	static const std::map<std::string, matcherFunction> matchers{
+		 {catchallRegex, matchesCatchall},
+		 {integerRegex, matchesInteger},
+		 {quotedIntegerRegex, matchesQuotedInteger},
+		 {floatRegex, matchesFloat},
+		 {quotedFloatRegex, matchesQuotedFloat},
+		 {stringRegex, matchesString},
+		 {quotedStringRegex, matchesQuotedString},
+	};
+	if (const auto matcher = matchers.find(pattern); matcher != matchers.end())
+		return matcher->second;
+	return nullptr;
 }
 
 // Skips whitespace and comments, and consumes an "=" or "?=" if that's what comes next. Anything else is left in the stream.
@@ -96,7 +221,10 @@ void commonItems::parser::registerKeyword(const std::string& keyword, const pars
 
 void commonItems::parser::registerRegex(const std::string& keyword, const parsingFunction& function)
 {
-	generatedRegexes.emplace_back(std::regex(keyword), function);
+	if (const auto matcher = findCommonMatcher(keyword); matcher)
+		generatedRegexes.push_back({matcher, std::regex(), function});
+	else
+		generatedRegexes.push_back({nullptr, std::regex(keyword), function});
 }
 
 
@@ -159,12 +287,11 @@ void commonItems::parser::parseStream(std::istream& theStream)
 
 				// value is positive, meaning we were at value, and now we're hitting an equal. This is bad. We need to
 				// manually fast-forward to brace-lvl 0 and die. The token history is only built here, since the common
-				// flow never reports it.
+				// flow never reports it. A block that is never closed ends at the end of the stream.
 				std::string tokensSoFar = *token;
 				char inputChar;
-				while (braceDepth)
+				while (braceDepth != 0 && theStream >> inputChar)
 				{
-					theStream >> inputChar;
 					if (inputChar == '{')
 						braceDepth++;
 					if (inputChar == '}')
@@ -211,7 +338,7 @@ void commonItems::parser::clearRegisteredKeywords() noexcept
 {
 	std::map<std::string, parsingFunction>().swap(registeredKeywordStrings);
 	std::map<std::string, parsingFunctionStreamOnly>().swap(registeredKeywordStringsStreamOnly);
-	std::vector<std::pair<std::regex, parsingFunction>>().swap(generatedRegexes);
+	std::vector<registeredRegex>().swap(generatedRegexes);
 }
 
 void commonItems::parser::operator()(std::istream& theStream)
@@ -287,9 +414,9 @@ inline bool commonItems::parser::tryToMatchAgainstRegexes(const std::string& toR
 	 bool isLexemeQuoted,
 	 std::istream& theStream)
 {
-	for (const auto& [regex, parsingFunction]: generatedRegexes)
+	for (const auto& [commonMatcher, regex, parsingFunction]: generatedRegexes)
 	{
-		if (std::smatch match; std::regex_match(toReturn, match, regex))
+		if (commonMatcher ? commonMatcher(toReturn) : std::regex_match(toReturn, regex))
 		{
 			parsingFunction(toReturn, theStream);
 			return true;
@@ -297,9 +424,9 @@ inline bool commonItems::parser::tryToMatchAgainstRegexes(const std::string& toR
 	}
 	if (isLexemeQuoted)
 	{
-		for (const auto& [regex, parsingFunction]: generatedRegexes)
+		for (const auto& [commonMatcher, regex, parsingFunction]: generatedRegexes)
 		{
-			if (std::smatch match; std::regex_match(strippedLexeme, match, regex))
+			if (commonMatcher ? commonMatcher(strippedLexeme) : std::regex_match(strippedLexeme, regex))
 			{
 				parsingFunction(toReturn, theStream);
 				return true;
@@ -334,15 +461,34 @@ std::optional<std::string> commonItems::parser::getNextTokenWithoutMatching(std:
 
 std::string commonItems::getNextLexeme(std::istream& theStream)
 {
+	theStream >> std::noskipws;
+
 	std::string toReturn;
 
 	auto inQuotes = false;
 	auto inLiteralQuote = false;
-	unsigned char previousCharacter = '\0';
+	char previousCharacter = '\0';
 
-	char inputChar;
-	while (theStream >> inputChar)
+	// Reading through the stream buffer directly keeps a per-character sentry out of the hot loop.
+	const auto streamBuffer = theStream.rdbuf();
+	while (true)
 	{
+		const auto nextCharacter = streamBuffer->sbumpc();
+		if (nextCharacter == std::char_traits<char>::eof())
+		{
+			theStream.setstate(std::ios::eofbit);
+			break;
+		}
+		const auto inputChar = static_cast<char>(nextCharacter);
+
+		// Fast path: characters that need no special handling are appended directly.
+		if (isFastLexemeCharacter(inputChar))
+		{
+			toReturn += inputChar;
+			previousCharacter = inputChar;
+			continue;
+		}
+
 		if (!inQuotes && inputChar == '#')
 		{
 			skipRestOfLine(theStream);
@@ -377,13 +523,13 @@ std::string commonItems::getNextLexeme(std::istream& theStream)
 		{
 			continue;
 		}
-		else if (inputChar == '\"' && inLiteralQuote && previousCharacter == ')')
+		else if (inputChar == '"' && inLiteralQuote && previousCharacter == ')')
 		{
 			toReturn.pop_back();
 			toReturn += inputChar;
 			break;
 		}
-		else if (inputChar == '\"' && inQuotes && previousCharacter != '\\')
+		else if (inputChar == '"' && inQuotes && previousCharacter != '\\')
 		{
 			toReturn += inputChar;
 			break;

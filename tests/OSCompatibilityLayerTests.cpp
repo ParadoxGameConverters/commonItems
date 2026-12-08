@@ -57,3 +57,21 @@ TEST(OSCompatibilityLayerTests, ConvertUTF8ToWin1252SurvivesInvalidUTF8Input)
 	EXPECT_TRUE(win1252.starts_with("Eyalet-i Cezayir-i G"));
 	EXPECT_TRUE(win1252.ends_with("rb"));
 }
+
+TEST(OSCompatibilityLayerTests, NormalizeUTF8PathReplacesReservedCharacters)
+{
+	EXPECT_EQ("a_b_c_d_e_f_g_h_i", commonItems::normalizeUTF8Path("a/b\\c:d*e?f\"g<h>i"));
+}
+
+
+TEST(OSCompatibilityLayerTests, NormalizeUTF8PathDropsTabsAndLineBreaks)
+{
+	EXPECT_EQ("abc", commonItems::normalizeUTF8Path("a\tb\nc"));
+	EXPECT_EQ("abc", commonItems::normalizeUTF8Path("a\rb\tc"));
+}
+
+
+TEST(OSCompatibilityLayerTests, NormalizeUTF8PathKeepsOrdinaryCharacters)
+{
+	EXPECT_EQ("my file-name.dds", commonItems::normalizeUTF8Path("my file-name.dds"));
+}

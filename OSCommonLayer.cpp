@@ -18,6 +18,25 @@ using std::filesystem::u8path;
 namespace commonItems
 {
 
+namespace
+{
+
+// Characters that are not valid in a normalized path and become underscores.
+[[nodiscard]] bool isReplacedCharacter(const char character)
+{
+	return character == '/' || character == '\\' || character == ':' || character == '*' || character == '?' || character == '\"' || character == '<' ||
+			 character == '>' || character == '|';
+}
+
+
+// Whitespace that is dropped from a normalized path instead of being replaced.
+[[nodiscard]] bool isDroppedCharacter(const char character)
+{
+	return character == '\t' || character == '\n' || character == '\r';
+}
+
+} // namespace
+
 std::set<path> GetAllFilesInFolder(const path& folder_path)
 {
 	std::set<path> fileNames;
@@ -101,19 +120,20 @@ bool DoesFolderExist(const path& path)
 
 std::string normalizeUTF8Path(const std::string& utf_8_path)
 {
-	std::string asciiPath = convertUTF8ToASCII(utf_8_path);
-	std::ranges::replace(asciiPath, '/', '_');
-	std::ranges::replace(asciiPath, '\\', '_');
-	std::ranges::replace(asciiPath, ':', '_');
-	std::ranges::replace(asciiPath, '*', '_');
-	std::ranges::replace(asciiPath, '?', '_');
-	std::ranges::replace(asciiPath, '\"', '_');
-	std::ranges::replace(asciiPath, '<', '_');
-	std::ranges::replace(asciiPath, '>', '_');
-	std::ranges::replace(asciiPath, '|', '_');
-	asciiPath.erase(std::ranges::remove(asciiPath, '\t').begin(), asciiPath.end());
-	asciiPath.erase(std::ranges::remove(asciiPath, '\n').begin(), asciiPath.end());
-	asciiPath.erase(std::ranges::remove(asciiPath, '\r').begin(), asciiPath.end());
+	auto asciiPath = convertUTF8ToASCII(utf_8_path);
+
+	// Rewrite the string in place. The write position only advances on characters that are kept,
+	// so it can never pass the position being read and no character is lost before it is read.
+	std::size_t writeIndex = 0;
+	for (const auto character: asciiPath)
+	{
+		if (isDroppedCharacter(character))
+		{
+			continue;
+		}
+		asciiPath[writeIndex++] = isReplacedCharacter(character) ? '_' : character;
+	}
+	asciiPath.resize(writeIndex);
 
 	return asciiPath;
 }
