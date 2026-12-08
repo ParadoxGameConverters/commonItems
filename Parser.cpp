@@ -50,14 +50,8 @@ std::string getNextLexeme(std::istream& theStream);
 
 namespace
 {
-// Hand-written matchers for the patterns in CommonRegexes.h. Each accepts exactly what std::regex_match accepts for its pattern,
-// including the odd parts: floatRegex has an unescaped '.', so "12x34" is a float, and catchallRegex also refuses '^'.
+// Hand-written matchers for the patterns in CommonRegexes.h. Each accepts exactly what std::regex_match accepts for its pattern.
 // '.' in ECMAScript matches anything but a line break.
-
-bool isDigit(const char character)
-{
-	return character >= '0' && character <= '9';
-}
 
 bool isLineBreak(const char character)
 {
@@ -76,23 +70,17 @@ std::string_view unquote(const std::string_view text)
 
 bool hasOnlyDigits(const std::string_view text)
 {
-	for (const auto character: text)
-		if (!isDigit(character))
-			return false;
-	return true;
+	return std::ranges::all_of(text, [](const unsigned char character) {
+		return std::isdigit(character) != 0;
+	});
 }
 
-// [^\?^=^{^}]+|".+"
+// [^\?={}]+|".+"
 bool matchesCatchall(const std::string_view text)
 {
-	if (!text.empty() && text.find_first_of("?^={}") == std::string_view::npos)
+	if (!text.empty() && text.find_first_of("?={}") == std::string_view::npos)
 		return true;
-	if (text.size() < 3 || !isQuoted(text))
-		return false;
-	for (const auto character: unquote(text))
-		if (isLineBreak(character))
-			return false;
-	return true;
+	return text.size() >= 3 && isQuoted(text) && std::ranges::none_of(unquote(text), isLineBreak);
 }
 
 // -?\d+
@@ -109,31 +97,30 @@ bool matchesQuotedInteger(const std::string_view text)
 	return isQuoted(text) && matchesInteger(unquote(text));
 }
 
-// -?\d+(.\d+)?
+// -?\d+(\.\d+)?
 bool matchesFloat(std::string_view text)
 {
 	if (text.starts_with('-'))
 		text.remove_prefix(1);
-	const auto firstNonDigit = std::min(text.find_first_not_of("0123456789"), text.size());
-	if (firstNonDigit == 0)
+	const auto integerPart = text.substr(0, text.find('.'));
+	if (integerPart.empty() || !hasOnlyDigits(integerPart))
 		return false;
-	if (firstNonDigit == text.size())
+	if (integerPart.size() == text.size())
 		return true;
-	// The one character between the two runs of digits can be anything but a line break.
-	const auto fraction = text.substr(firstNonDigit + 1);
-	return !isLineBreak(text[firstNonDigit]) && !fraction.empty() && hasOnlyDigits(fraction);
+	const auto fraction = text.substr(integerPart.size() + 1);
+	return !fraction.empty() && hasOnlyDigits(fraction);
 }
 
-// "-?\d+(.\d+)?"
+// "-?\d+(\.\d+)?"
 bool matchesQuotedFloat(const std::string_view text)
 {
 	return isQuoted(text) && matchesFloat(unquote(text));
 }
 
-// [^[:s:]^=^\{^\}^\^\[^\]"]+
+// [^[:s:]={}\[\]"]+
 bool matchesString(const std::string_view text)
 {
-	return !text.empty() && text.find_first_of(" \t\n\v\f\r^={}[]\"") == std::string_view::npos;
+	return !text.empty() && text.find_first_of(" \t\n\v\f\r={}[]\"") == std::string_view::npos;
 }
 
 // "[^\n"]+"

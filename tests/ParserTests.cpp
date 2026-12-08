@@ -743,8 +743,7 @@ TEST(Parser_Tests, IntegerRegexesMatchAsStdRegexDoes)
 
 TEST(Parser_Tests, FloatRegexesMatchAsStdRegexDoes)
 {
-	// The '.' in floatRegex is unescaped, so any one character may sit between the digits.
-	const std::vector<std::string> lexemes{"1", "-1", "1.5", "-1.25", "12x34", "1.", ".5", "1.5.5", "1..5", "\"1.5\"", "\"12x34\"", "\"-\"", "abc"};
+	const std::vector<std::string> lexemes{"1", "-1", "1.5", "-1.25", "12x34", "1:2", "1.", ".5", "1.5.5", "1..5", "\"1.5\"", "\"12x34\"", "\"-\"", "abc"};
 	expectSameAsStdRegex(commonItems::floatRegex, lexemes);
 	expectSameAsStdRegex(commonItems::quotedFloatRegex, lexemes);
 }
@@ -754,6 +753,24 @@ TEST(Parser_Tests, StringRegexesMatchAsStdRegexDoes)
 	const std::vector<std::string> lexemes{"word", "with_underscore", "a^b", "a[b", "a]b", "a\"b", "\"quoted\"", "\"two words\"", "\"\"", "\xC3\xA9t\xC3\xA9"};
 	expectSameAsStdRegex(commonItems::stringRegex, lexemes);
 	expectSameAsStdRegex(commonItems::quotedStringRegex, lexemes);
+}
+
+TEST(Parser_Tests, CaretIsAnOrdinaryCharacterInCatchallAndStringRegexes)
+{
+	EXPECT_TRUE(parserMatches(commonItems::catchallRegex, "a^b"));
+	EXPECT_TRUE(parserMatches(commonItems::stringRegex, "a^b"));
+	EXPECT_FALSE(parserMatches(commonItems::catchallRegex, "a?b"));
+	EXPECT_FALSE(parserMatches(commonItems::stringRegex, "a[b"));
+	EXPECT_FALSE(parserMatches(commonItems::stringRegex, "a]b"));
+}
+
+TEST(Parser_Tests, FloatRegexesNeedADotBetweenTheDigits)
+{
+	EXPECT_TRUE(parserMatches(commonItems::floatRegex, "-12.34"));
+	EXPECT_TRUE(parserMatches(commonItems::quotedFloatRegex, "\"12.34\""));
+	EXPECT_FALSE(parserMatches(commonItems::floatRegex, "12x34"));
+	EXPECT_FALSE(parserMatches(commonItems::floatRegex, "1:2"));
+	EXPECT_FALSE(parserMatches(commonItems::quotedFloatRegex, "\"12x34\""));
 }
 
 TEST(Parser_Tests, OtherRegexesStillGoThroughStdRegex)
