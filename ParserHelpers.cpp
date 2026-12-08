@@ -4,6 +4,7 @@
 #include "StringUtils.h"
 #include <cctype>
 #include <charconv>
+#include <limits>
 #include <sstream>
 
 
@@ -12,6 +13,156 @@ namespace commonItems
 {
 
 std::string getNextLexeme(std::istream& theStream);
+
+namespace
+{
+
+// Takes the next character straight from the stream buffer. Formatted extraction (theStream >> inputChar) pays for a sentry on every
+// character, which is most of the cost of skipping a block. At the end, the stream gets eofbit and failbit, as extraction would set them.
+[[nodiscard]] bool readCharacter(std::istream& theStream, char& inputChar)
+{
+	const auto nextCharacter = theStream.rdbuf()->sbumpc();
+	if (nextCharacter == std::char_traits<char>::eof())
+	{
+		theStream.setstate(std::ios::eofbit | std::ios::failbit);
+		return false;
+	}
+	inputChar = static_cast<char>(nextCharacter);
+	return true;
+}
+
+
+// Moves the stream to the character after the next newline.
+void skipRestOfLine(std::istream& theStream)
+{
+	theStream.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+}
+
+
+// Consumes a quoted string, with the stream positioned just after its opening quote.
+// Stops after the closing quote, which ends the token, as it does for the lexer.
+void skipQuotedString(std::istream& theStream)
+{
+	char previousCharacter = '\0';
+
+	char inputChar;
+	while (readCharacter(theStream, inputChar))
+	{
+		if (inputChar == '"' && previousCharacter != '\\')
+		{
+			return;
+		}
+		previousCharacter = inputChar;
+	}
+}
+
+
+// Consumes an R"(...)" raw string, with the stream positioned just after its opening quote.
+// The literal ends on a quote preceded by a closing parenthesis. The optional delimiter sequence between the parentheses
+// and quotes is not handled, raw strings that use a delimiter sequence will fail.
+void skipLiteralQuote(std::istream& theStream)
+{
+	char previousCharacter = '\0';
+
+	char inputChar;
+	while (readCharacter(theStream, inputChar))
+	{
+		if (inputChar == '"' && previousCharacter == ')')
+		{
+			return;
+		}
+		previousCharacter = inputChar;
+	}
+}
+
+
+// Skips the region opened by a quote when the token shape says it starts a quoted string or a
+// literal quote: a quote at the start of a token opens a quoted string, a quote right after an 'R'
+// opens an R"(...)" literal, and any other quote is just part of an ordinary token.
+// Returns true when a region was skipped.
+[[nodiscard]] bool skipQuoteOpenedHere(const char quote, const std::size_t charactersInToken, const char previousCharacter, std::istream& theStream)
+{
+	if (quote != '"')
+	{
+		return false;
+	}
+	if (charactersInToken == 0)
+	{
+		skipQuotedString(theStream);
+		return true;
+	}
+	if (charactersInToken == 1 && previousCharacter == 'R')
+	{
+		skipLiteralQuote(theStream);
+		return true;
+	}
+	return false;
+}
+
+
+// Characters that end the current token without opening or closing a brace.
+[[nodiscard]] bool separatesTokens(const char character)
+{
+	return character == '=' || character == '?' || std::isspace(static_cast<unsigned char>(character)) != 0;
+}
+
+
+// Skips the characters of a braced item without materializing lexemes. braceDepth is the depth
+// already open, so the caller passes 1 right after the opening brace.
+void skipBracedItem(std::istream& theStream, int braceDepth)
+{
+	theStream >> std::noskipws;
+
+	// Characters of the current token read so far. Only 0 and 1 matter, see skipQuoteOpenedHere.
+	std::size_t charactersInToken = 0;
+	char previousCharacter = '\0';
+
+	char inputChar;
+	while (readCharacter(theStream, inputChar))
+	{
+		if (skipQuoteOpenedHere(inputChar, charactersInToken, previousCharacter, theStream))
+		{
+			// The closing quote ends the token, so the next character starts a new one: "a""{" is two quoted strings.
+			charactersInToken = 0;
+			previousCharacter = '"';
+			continue;
+		}
+
+		if (inputChar == '#')
+		{
+			skipRestOfLine(theStream);
+			charactersInToken = 0;
+			previousCharacter = '\n';
+			continue;
+		}
+
+		if (inputChar == '{')
+		{
+			++braceDepth;
+			charactersInToken = 0;
+		}
+		else if (inputChar == '}')
+		{
+			if (--braceDepth == 0)
+			{
+				return;
+			}
+			charactersInToken = 0;
+		}
+		else if (separatesTokens(inputChar))
+		{
+			charactersInToken = 0;
+		}
+		else
+		{
+			++charactersInToken;
+		}
+
+		previousCharacter = inputChar;
+	}
+}
+
+} // namespace
 
 
 void ignoreItem([[maybe_unused]] const std::string& unused, std::istream& theStream)
@@ -37,28 +188,7 @@ void ignoreItem([[maybe_unused]] const std::string& unused, std::istream& theStr
 	}
 	if (next == "{")
 	{
-		auto braceDepth = 1;
-		while (true)
-		{
-			if (theStream.eof())
-			{
-				return;
-			}
-
-			auto token = getNextLexeme(theStream);
-			if (token == "{")
-			{
-				braceDepth++;
-			}
-			else if (token == "}")
-			{
-				braceDepth--;
-				if (braceDepth == 0)
-				{
-					return;
-				}
-			}
-		}
+		skipBracedItem(theStream, 1);
 	}
 }
 
@@ -71,28 +201,7 @@ void ignoreAndLogItem(const std::string& keyword, std::istream& theStream)
 
 void ignoreObject([[maybe_unused]] const std::string& unused, std::istream& theStream)
 {
-	auto braceDepth = 0;
-	while (true)
-	{
-		if (theStream.eof())
-		{
-			return;
-		}
-
-		auto token = getNextLexeme(theStream);
-		if (token == "{")
-		{
-			braceDepth++;
-		}
-		else if (token == "}")
-		{
-			braceDepth--;
-			if (braceDepth == 0)
-			{
-				return;
-			}
-		}
-	}
+	skipBracedItem(theStream, 0);
 }
 
 
@@ -491,23 +600,29 @@ stringOfItem::stringOfItem(std::istream& theStream)
 	{
 		bool inQuotes = false;
 		auto braceDepth = 1;
-		unsigned char previousCharacter = '\0';
+		int backslashRun = 0; // consecutive backslashes immediately before the current character
 		char inputChar;
 		while (theStream >> inputChar)
 		{
 			theString += inputChar;
 
-			if (inputChar == '\"' && previousCharacter != '\\')
+			if (inputChar == '\"')
 			{
-				if (!inQuotes)
+				if (backslashRun % 2 == 0) // an even number of backslashes means the quote is not escaped
 				{
-					inQuotes = true;
+					inQuotes = !inQuotes;
 				}
-				else
-				{
-					inQuotes = false;
-				}
+				backslashRun = 0;
 			}
+			else if (inputChar == '\\')
+			{
+				++backslashRun;
+			}
+			else
+			{
+				backslashRun = 0;
+			}
+
 			if (inputChar == '{' && !inQuotes)
 			{
 				braceDepth++;
@@ -520,7 +635,6 @@ stringOfItem::stringOfItem(std::istream& theStream)
 					return;
 				}
 			}
-			previousCharacter = inputChar;
 		}
 	}
 }
