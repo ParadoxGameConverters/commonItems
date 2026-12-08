@@ -15,47 +15,48 @@ using std::filesystem::path;
 namespace
 {
 
-std::vector<path> SplitPath(path path_to_split)
+// True when every component of prefix_path matches the corresponding leading component of path_to_check.
+// Both native strings are read in place, so no intermediate paths are built.
+template <typename StringType> [[nodiscard]] bool PathStartsWithPathComponents(const StringType& path_to_check, const StringType& prefix_path)
 {
-	std::vector<path> split_path;
+	const auto is_separator = [](const auto character) {
+		return character == '/' || character == '\\';
+	};
 
-	path reassembled_path;
-	for (const path& component: path_to_split)
+	auto path_position = path_to_check.begin();
+	auto prefix_position = prefix_path.begin();
+
+	while (true)
 	{
-		if (component.empty())
-		{
-			continue;
-		}
-		if (!reassembled_path.empty())
-		{
-			reassembled_path /= component;
-		}
-		else
-		{
-			reassembled_path = component;
-		}
-		reassembled_path.make_preferred();
-		split_path.push_back(reassembled_path);
-	}
+		path_position = std::find_if_not(path_position, path_to_check.end(), is_separator);
+		prefix_position = std::find_if_not(prefix_position, prefix_path.end(), is_separator);
 
-	return split_path;
+		if (prefix_position == prefix_path.end())
+		{
+			return true;
+		}
+		if (path_position == path_to_check.end())
+		{
+			return false;
+		}
+
+		const auto path_component_end = std::find_if(path_position, path_to_check.end(), is_separator);
+		const auto prefix_component_end = std::find_if(prefix_position, prefix_path.end(), is_separator);
+		if (!std::equal(path_position, path_component_end, prefix_position, prefix_component_end))
+		{
+			return false;
+		}
+
+		path_position = path_component_end;
+		prefix_position = prefix_component_end;
+	}
 }
 
 
-bool PathIsReplaced(path path_to_check, const std::set<path>& replaced_paths)
+bool PathIsReplaced(const path& path_to_check, const std::set<path>& replaced_paths)
 {
-	const auto split_path = SplitPath(path_to_check);
-	return std::ranges::any_of(replaced_paths, [&split_path](const path& replaced_path) {
-		const auto split_replaced_path = SplitPath(replaced_path);
-		for (size_t i = 0; i < split_replaced_path.size(); i++)
-		{
-			if (split_path[i] != split_replaced_path[i])
-			{
-				return false;
-			}
-		}
-
-		return true;
+	return std::ranges::any_of(replaced_paths, [&path_to_check](const path& replaced_path) {
+		return PathStartsWithPathComponents(path_to_check.native(), replaced_path.native());
 	});
 }
 

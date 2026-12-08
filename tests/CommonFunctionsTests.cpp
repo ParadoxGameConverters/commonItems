@@ -70,3 +70,13 @@ TEST(CardinalToRoman_Tests, NumbersCanBeConverted)
 	EXPECT_EQ("DI", cardinalToRoman(501));
 	EXPECT_EQ("MI", cardinalToRoman(1001));
 }
+
+TEST(NormalizeStringPath_Tests, SpacesAndDashesCanBeReplaced)
+{
+	EXPECT_EQ("my_file_name.dds", normalizeStringPath("my file-name.dds"));
+}
+
+TEST(NormalizeStringPath_Tests, ReservedCharactersCanBeReplaced)
+{
+	EXPECT_EQ("a_b_c", normalizeStringPath("a/b c"));
+}

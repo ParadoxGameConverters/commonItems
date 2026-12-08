@@ -7,9 +7,61 @@
 #include <chrono>
 #include <cmath>
 #include <iomanip>
+#include <optional>
 #include <random>
 #include <regex>
 #include <sstream>
+
+
+
+namespace
+{
+
+// Value of a single hex digit, or -1 when the character is not one.
+[[nodiscard]] int hexDigitToInt(const char character)
+{
+	if (character >= '0' && character <= '9')
+	{
+		return character - '0';
+	}
+	if (character >= 'A' && character <= 'F')
+	{
+		return character - 'A' + 10;
+	}
+	if (character >= 'a' && character <= 'f')
+	{
+		return character - 'a' + 10;
+	}
+	return -1;
+}
+
+
+// Equivalent to std::stoi(pair, nullptr, 16) for a hex pair, without the substring.
+// Returns nullopt wherever std::stoi could disagree, so the caller can fall back and keep its exceptions.
+[[nodiscard]] std::optional<int> tryParseHexByte(const char highCharacter, const char lowCharacter)
+{
+	const auto high = hexDigitToInt(highCharacter);
+	const auto low = hexDigitToInt(lowCharacter);
+	if (high < 0 || low < 0)
+	{
+		return std::nullopt;
+	}
+
+	return (high << 4) | low;
+}
+
+
+[[nodiscard]] int parseHexByte(const std::string& hex, const std::size_t offset)
+{
+	// Not value_or(std::stoi(...)): its argument is evaluated before the call, so std::stoi would run on every byte.
+	if (const auto hexByte = tryParseHexByte(hex[offset], hex[offset + 1]); hexByte)
+	{
+		return *hexByte;
+	}
+	return std::stoi(hex.substr(offset, 2), nullptr, 16); // reproduces std::stoi's exceptions exactly
+}
+
+} // namespace
 
 
 
@@ -240,9 +292,9 @@ commonItems::Color commonItems::Color::Factory::getColor(std::istream& theStream
 		{
 			throw std::runtime_error("Color has wrong number of digits");
 		}
-		const auto r = std::stoi(hex.substr(0, 2), nullptr, 16);
-		const auto g = std::stoi(hex.substr(2, 2), nullptr, 16);
-		const auto b = std::stoi(hex.substr(4, 2), nullptr, 16);
+		const auto r = parseHexByte(hex, 0);
+		const auto g = parseHexByte(hex, 2);
+		const auto b = parseHexByte(hex, 4);
 		return Color(std::array{r, g, b});
 	}
 	if (token == "hsv" || token == "HSV")

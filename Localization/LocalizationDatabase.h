@@ -10,6 +10,7 @@
 #include <optional>
 #include <regex>
 #include <string>
+#include <string_view>
 #include <vector>
 
 
@@ -20,10 +21,7 @@ namespace commonItems
 class LocalizationDatabase
 {
   public:
-	LocalizationDatabase(std::string base_language, std::vector<std::string> other_languages):
-		 base_language_(std::move(base_language)), other_languages_(std::move(other_languages))
-	{
-	}
+	LocalizationDatabase(std::string base_language, std::vector<std::string> other_languages);
 
 	void ScrapeLocalizations(const ModFilesystem& mod_filesystem, const std::filesystem::path& localization_folder);
 	[[nodiscard]] int ScrapeStream(std::istream& stream);
@@ -53,11 +51,26 @@ class LocalizationDatabase
 	[[nodiscard]] const_reverse_iterator crend() const { return localizations_.crend(); }
 
   private:
-	std::pair<std::string, std::string> DetermineKeyLocalizationPair(const std::string& line, std::string& current_language) const;
+	// Views into the scraped line, so lines that get skipped never allocate.
+	struct KeyLocalizationPair
+	{
+		std::string_view key;
+		std::string_view localization;
+	};
+
+	// A language header such as "l_english:" paired with the language it selects.
+	struct LanguageHeader
+	{
+		std::string header;
+		std::string language;
+	};
+
+	[[nodiscard]] static std::string_view StripLine(const std::string& line);
+	[[nodiscard]] bool UpdateLanguage(std::string_view line, std::string& current_language) const;
+	[[nodiscard]] static KeyLocalizationPair ExtractKeyLocalizationPair(std::string_view line);
 	int ScrapeFile(const std::filesystem::path& file_path);
 
-	std::string base_language_;
-	std::vector<std::string> other_languages_;
+	std::vector<LanguageHeader> language_headers_; // base language first
 	std::map<std::string, LocalizationBlock> localizations_;
 };
 

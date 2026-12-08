@@ -1048,3 +1048,37 @@ TEST(Color_Tests, InvalidRgbComponentsAreClamped)
 
 
 // RandomlyFluctuate() isn't easily testable, so skipped
+
+TEST(Color_Tests, ColorCanBeInitializedFromStreamInLowercaseHex)
+{
+	std::stringstream input;
+	input << "= hex { ff0080 }";
+	const auto testColor = commonItems::Color::Factory{}.getColor(input);
+
+	auto [r, g, b] = testColor.getRgbComponents();
+	ASSERT_EQ(255, r);
+	ASSERT_EQ(0, g);
+	ASSERT_EQ(128, b);
+}
+
+
+TEST(Color_Tests, ColorCanBeInitializedFromStreamInMixedCaseHex)
+{
+	std::stringstream input;
+	input << "= hex { aB3cD9 }";
+	const auto testColor = commonItems::Color::Factory{}.getColor(input);
+
+	auto [r, g, b] = testColor.getRgbComponents();
+	ASSERT_EQ(0xAB, r);
+	ASSERT_EQ(0x3C, g);
+	ASSERT_EQ(0xD9, b);
+}
+
+
+TEST(Color_Tests, ColorInitializationThrowsForInvalidHexDigits)
+{
+	std::stringstream input;
+	input << "= hex { zz0080 }";
+
+	ASSERT_THROW([[maybe_unused]] auto color = commonItems::Color::Factory{}.getColor(input), std::invalid_argument);
+}

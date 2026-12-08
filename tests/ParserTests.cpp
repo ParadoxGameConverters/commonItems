@@ -879,3 +879,42 @@ TEST(Parser_Tests, BrokenTokenWarningDoesNotEchoTheBlockOpener)
 	EXPECT_THAT(log, testing::HasSubstr("[WARNING] Broken token syntax at =b}"));
 	EXPECT_THAT(log, testing::Not(testing::HasSubstr("Broken token syntax at ={a=")));
 }
+
+
+TEST(Parser_Tests, LexerReturnsTokensLongerThanTheStreamBuffer)
+{
+	const std::string longToken(5000, 'x');
+	std::stringstream input{longToken};
+
+	const auto token = commonItems::parser::getNextTokenWithoutMatching(input);
+	ASSERT_TRUE(token.has_value());
+	EXPECT_EQ(longToken, *token);
+}
+
+
+TEST(Parser_Tests, LexerSkipsCommentsLongerThanTheStreamBuffer)
+{
+	std::stringstream input;
+	input << "first # " << std::string(4000, 'c') << "\nsecond";
+
+	const auto first = commonItems::parser::getNextTokenWithoutMatching(input);
+	ASSERT_TRUE(first.has_value());
+	EXPECT_EQ("first", *first);
+
+	const auto second = commonItems::parser::getNextTokenWithoutMatching(input);
+	ASSERT_TRUE(second.has_value());
+	EXPECT_EQ("second", *second);
+}
+
+
+TEST(Parser_Tests, LexerReportsEndOfStreamAfterTheLastToken)
+{
+	std::stringstream input{"token"};
+
+	const auto token = commonItems::parser::getNextTokenWithoutMatching(input);
+	ASSERT_TRUE(token.has_value());
+	EXPECT_EQ("token", *token);
+
+	EXPECT_TRUE(input.eof());
+	EXPECT_FALSE(commonItems::parser::getNextTokenWithoutMatching(input).has_value());
+}

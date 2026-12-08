@@ -55,8 +55,13 @@ std::string cardinalToRoman(int number)
 std::string normalizeStringPath(const std::string& stringPath)
 {
 	auto toReturn = commonItems::normalizeUTF8Path(stringPath);
-	toReturn = replaceCharacter(toReturn, '-');
-	toReturn = replaceCharacter(toReturn, ' ');
+	for (auto& character: toReturn)
+	{
+		if (character == '-' || character == ' ')
+		{
+			character = '_';
+		}
+	}
 
 	return toReturn;
 }
