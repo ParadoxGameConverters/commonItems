@@ -881,6 +881,19 @@ TEST(Parser_Tests, BrokenTokenWarningDoesNotEchoTheBlockOpener)
 }
 
 
+TEST(Parser_Tests, BrokenTokenWarningStopsAtTheEndOfAnUnclosedBlock)
+{
+	// A truncated file, or braces inside comments and strings, can leave the block open until the end of the stream.
+	std::stringstream input{"key = { a = b = { c"};
+	commonItems::parser parser;
+
+	const auto log = parseAndCaptureLog(parser, input);
+
+	EXPECT_THAT(log, testing::HasSubstr("[WARNING] Broken token syntax at =b={c"));
+	EXPECT_TRUE(input.eof());
+}
+
+
 TEST(Parser_Tests, LexerReturnsTokensLongerThanTheStreamBuffer)
 {
 	const std::string longToken(5000, 'x');

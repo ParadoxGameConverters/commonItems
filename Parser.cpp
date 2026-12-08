@@ -185,12 +185,11 @@ void commonItems::parser::parseStream(std::istream& theStream)
 
 				// value is positive, meaning we were at value, and now we're hitting an equal. This is bad. We need to
 				// manually fast-forward to brace-lvl 0 and die. The token history is only built here, since the common
-				// flow never reports it.
+				// flow never reports it. A block that is never closed ends at the end of the stream.
 				std::string tokensSoFar = *token;
 				char inputChar;
-				while (braceDepth)
+				while (braceDepth != 0 && theStream >> inputChar)
 				{
-					theStream >> inputChar;
 					if (inputChar == '{')
 						braceDepth++;
 					if (inputChar == '}')
