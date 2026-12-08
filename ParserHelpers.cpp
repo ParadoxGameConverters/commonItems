@@ -57,8 +57,8 @@ void skipQuotedString(std::istream& theStream)
 }
 
 
-// Consumes an R"(...)" literal quote, with the stream positioned just after its opening quote.
-// The literal ends on a quote preceded by a closing parenthesis.
+// Consumes an R"(...)" raw string, with the stream positioned just after its opening quote.
+// The literal ends on a quote preceded by a closing parenthesis. The optional delimiter sequence between the parentheses and quotes is not handled, raw strings that use a delimiter sequence will fail.
 void skipLiteralQuote(std::istream& theStream)
 {
 	char previousCharacter = '\0';
