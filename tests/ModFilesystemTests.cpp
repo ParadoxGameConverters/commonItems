@@ -85,6 +85,19 @@ TEST(ModFilesystemTests, ReplacePathOnlyBlocksActualPath)
 }
 
 
+TEST(ModFilesystemTests, ReplacePathOnlyBlocksActualPathWhenReplacePathHasSameLength)
+{
+	const Mod mod_one("Mod One", "ModFilesystem/GetActualFileLocation/mod_one");
+	const Mod mod_two("Mod Two", "ModFilesystem/GetActualFileLocation/mod_two");
+	const Mod mod_three("Mod Three", "ModFilesystem/GetActualFileLocation/mod_three", {}, {"test_fold12"});
+	const commonItems::ModFilesystem mod_filesystem("ModFilesystem/GetActualFileLocation/game_root", {mod_one, mod_two, mod_three});
+
+	const auto file_path = mod_filesystem.GetActualFileLocation("test_folder/test_file.txt");
+	ASSERT_TRUE(file_path.has_value());
+	EXPECT_EQ(*file_path, "ModFilesystem/GetActualFileLocation/mod_two/test_folder/test_file.txt");
+}
+
+
 TEST(ModFilesystemTests, MissingFolderReturnsNullopt)
 {
 	const commonItems::ModFilesystem mod_filesystem("ModFilesystem/GetActualFileLocation/game_root", {});
