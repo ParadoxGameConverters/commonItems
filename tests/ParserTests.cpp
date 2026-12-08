@@ -5,7 +5,9 @@
 #include <gtest/gtest.h>
 #include <iterator>
 #include <map>
+#include <regex>
 #include <sstream>
+#include <vector>
 
 
 
@@ -696,6 +698,86 @@ TEST(Parser_Tests, LoneValuesOnExistsEqualsAreNoted)
 
 	ASSERT_TRUE(parser.foundScalar());
 	EXPECT_EQ("none", *parser.getScalar());
+}
+
+namespace
+{
+// Whether a parser with only this regex registered hands the lexeme to it.
+bool parserMatches(const std::string& pattern, const std::string& lexeme)
+{
+	auto matched = false;
+	commonItems::parser parser;
+	parser.registerRegex(pattern, [&matched]([[maybe_unused]] const std::string& unused, [[maybe_unused]] std::istream& theStream) {
+		matched = true;
+	});
+	std::stringstream input{lexeme};
+	parser.parseStream(input);
+	return matched;
+}
+
+void expectSameAsStdRegex(const std::string& pattern, const std::vector<std::string>& lexemes)
+{
+	// The parser tries the lexeme as it is, then a quoted one without its quotes.
+	const std::regex regex(pattern);
+	for (const auto& lexeme: lexemes)
+	{
+		const auto quoted = lexeme.size() >= 2 && lexeme.starts_with('"') && lexeme.ends_with('"');
+		const auto expected = std::regex_match(lexeme, regex) || (quoted && std::regex_match(lexeme.substr(1, lexeme.size() - 2), regex));
+		EXPECT_EQ(expected, parserMatches(pattern, lexeme)) << pattern << " on " << lexeme;
+	}
+}
+} // namespace
+
+TEST(Parser_Tests, CatchallRegexMatchesAsStdRegexDoes)
+{
+	expectSameAsStdRegex(commonItems::catchallRegex,
+		 {"key", "123", "-1.5", "a^b", "a?b", "\"quoted { = } text\"", "\"x\"", "\"\"", "R\"(raw)\"", "\xC3\xA9t\xC3\xA9"});
+}
+
+TEST(Parser_Tests, IntegerRegexesMatchAsStdRegexDoes)
+{
+	const std::vector<std::string> lexemes{"0", "123", "-123", "-", "--1", "1-", "12.5", "\"42\"", "\"-42\"", "\"\"", "\"4 2\"", "x1"};
+	expectSameAsStdRegex(commonItems::integerRegex, lexemes);
+	expectSameAsStdRegex(commonItems::quotedIntegerRegex, lexemes);
+}
+
+TEST(Parser_Tests, FloatRegexesMatchAsStdRegexDoes)
+{
+	const std::vector<std::string> lexemes{"1", "-1", "1.5", "-1.25", "12x34", "1:2", "1.", ".5", "1.5.5", "1..5", "\"1.5\"", "\"12x34\"", "\"-\"", "abc"};
+	expectSameAsStdRegex(commonItems::floatRegex, lexemes);
+	expectSameAsStdRegex(commonItems::quotedFloatRegex, lexemes);
+}
+
+TEST(Parser_Tests, StringRegexesMatchAsStdRegexDoes)
+{
+	const std::vector<std::string> lexemes{"word", "with_underscore", "a^b", "a[b", "a]b", "a\"b", "\"quoted\"", "\"two words\"", "\"\"", "\xC3\xA9t\xC3\xA9"};
+	expectSameAsStdRegex(commonItems::stringRegex, lexemes);
+	expectSameAsStdRegex(commonItems::quotedStringRegex, lexemes);
+}
+
+TEST(Parser_Tests, CaretIsAnOrdinaryCharacterInCatchallAndStringRegexes)
+{
+	EXPECT_TRUE(parserMatches(commonItems::catchallRegex, "a^b"));
+	EXPECT_TRUE(parserMatches(commonItems::stringRegex, "a^b"));
+	EXPECT_FALSE(parserMatches(commonItems::catchallRegex, "a?b"));
+	EXPECT_FALSE(parserMatches(commonItems::stringRegex, "a[b"));
+	EXPECT_FALSE(parserMatches(commonItems::stringRegex, "a]b"));
+}
+
+TEST(Parser_Tests, FloatRegexesNeedADotBetweenTheDigits)
+{
+	EXPECT_TRUE(parserMatches(commonItems::floatRegex, "-12.34"));
+	EXPECT_TRUE(parserMatches(commonItems::quotedFloatRegex, "\"12.34\""));
+	EXPECT_FALSE(parserMatches(commonItems::floatRegex, "12x34"));
+	EXPECT_FALSE(parserMatches(commonItems::floatRegex, "1:2"));
+	EXPECT_FALSE(parserMatches(commonItems::quotedFloatRegex, "\"12x34\""));
+}
+
+TEST(Parser_Tests, OtherRegexesStillGoThroughStdRegex)
+{
+	EXPECT_TRUE(parserMatches("SAV.*", "SAV0100"));
+	EXPECT_FALSE(parserMatches("SAV.*", "save"));
+	EXPECT_TRUE(parserMatches(commonItems::dateRegex, "1444.11.11"));
 }
 
 

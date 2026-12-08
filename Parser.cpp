@@ -1,5 +1,6 @@
 #include "Parser.h"
 
+#include <algorithm>
 #include <array>
 #include <cctype>
 #include <filesystem>
@@ -55,6 +56,104 @@ namespace
 void skipRestOfLine(std::istream& theStream)
 {
 	theStream.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+}
+
+// Hand-written matchers for the patterns in CommonRegexes.h. Each accepts exactly what std::regex_match accepts for its pattern.
+// '.' in ECMAScript matches anything but a line break.
+
+bool isLineBreak(const char character)
+{
+	return character == '\n' || character == '\r';
+}
+
+bool isQuoted(const std::string_view text)
+{
+	return text.size() >= 2 && text.front() == '"' && text.back() == '"';
+}
+
+std::string_view unquote(const std::string_view text)
+{
+	return text.substr(1, text.size() - 2);
+}
+
+bool hasOnlyDigits(const std::string_view text)
+{
+	return std::ranges::all_of(text, [](const unsigned char character) {
+		return std::isdigit(character) != 0;
+	});
+}
+
+// [^\?={}]+|".+"
+bool matchesCatchall(const std::string_view text)
+{
+	if (!text.empty() && text.find_first_of("?={}") == std::string_view::npos)
+		return true;
+	return text.size() >= 3 && isQuoted(text) && std::ranges::none_of(unquote(text), isLineBreak);
+}
+
+// -?\d+
+bool matchesInteger(std::string_view text)
+{
+	if (text.starts_with('-'))
+		text.remove_prefix(1);
+	return !text.empty() && hasOnlyDigits(text);
+}
+
+// "-?\d+"
+bool matchesQuotedInteger(const std::string_view text)
+{
+	return isQuoted(text) && matchesInteger(unquote(text));
+}
+
+// -?\d+(\.\d+)?
+bool matchesFloat(std::string_view text)
+{
+	if (text.starts_with('-'))
+		text.remove_prefix(1);
+	const auto integerPart = text.substr(0, text.find('.'));
+	if (integerPart.empty() || !hasOnlyDigits(integerPart))
+		return false;
+	if (integerPart.size() == text.size())
+		return true;
+	const auto fraction = text.substr(integerPart.size() + 1);
+	return !fraction.empty() && hasOnlyDigits(fraction);
+}
+
+// "-?\d+(\.\d+)?"
+bool matchesQuotedFloat(const std::string_view text)
+{
+	return isQuoted(text) && matchesFloat(unquote(text));
+}
+
+// [^[:s:]={}\[\]"]+
+bool matchesString(const std::string_view text)
+{
+	return !text.empty() && text.find_first_of(" \t\n\v\f\r={}[]\"") == std::string_view::npos;
+}
+
+// "[^\n"]+"
+bool matchesQuotedString(const std::string_view text)
+{
+	return text.size() >= 3 && isQuoted(text) && unquote(text).find_first_of("\n\"") == std::string_view::npos;
+}
+
+using matcherFunction = bool (*)(std::string_view);
+
+matcherFunction findCommonMatcher(const std::string& pattern)
+{
+	using namespace commonItems;
+	static const std::map<std::string, matcherFunction> matchers{
+		 {catchallRegex, matchesCatchall},
+		 {integerRegex, matchesInteger},
+		 {quotedIntegerRegex, matchesQuotedInteger},
+		 {floatRegex, matchesFloat},
+		 {quotedFloatRegex, matchesQuotedFloat},
+		 {stringRegex, matchesString},
+		 {quotedStringRegex, matchesQuotedString},
+	};
+	if (const auto matcher = matchers.find(pattern); matcher != matchers.end())
+		return matcher->second;
+	return nullptr;
 }
 
 // Skips whitespace and comments, and consumes an "=" or "?=" if that's what comes next. Anything else is left in the stream.
@@ -122,7 +221,10 @@ void commonItems::parser::registerKeyword(const std::string& keyword, const pars
 
 void commonItems::parser::registerRegex(const std::string& keyword, const parsingFunction& function)
 {
-	generatedRegexes.emplace_back(std::regex(keyword), function);
+	if (const auto matcher = findCommonMatcher(keyword); matcher)
+		generatedRegexes.push_back({matcher, std::regex(), function});
+	else
+		generatedRegexes.push_back({nullptr, std::regex(keyword), function});
 }
 
 
@@ -236,7 +338,7 @@ void commonItems::parser::clearRegisteredKeywords() noexcept
 {
 	std::map<std::string, parsingFunction>().swap(registeredKeywordStrings);
 	std::map<std::string, parsingFunctionStreamOnly>().swap(registeredKeywordStringsStreamOnly);
-	std::vector<std::pair<std::regex, parsingFunction>>().swap(generatedRegexes);
+	std::vector<registeredRegex>().swap(generatedRegexes);
 }
 
 void commonItems::parser::operator()(std::istream& theStream)
@@ -312,9 +414,9 @@ inline bool commonItems::parser::tryToMatchAgainstRegexes(const std::string& toR
 	 bool isLexemeQuoted,
 	 std::istream& theStream)
 {
-	for (const auto& [regex, parsingFunction]: generatedRegexes)
+	for (const auto& [commonMatcher, regex, parsingFunction]: generatedRegexes)
 	{
-		if (std::smatch match; std::regex_match(toReturn, match, regex))
+		if (commonMatcher ? commonMatcher(toReturn) : std::regex_match(toReturn, regex))
 		{
 			parsingFunction(toReturn, theStream);
 			return true;
@@ -322,9 +424,9 @@ inline bool commonItems::parser::tryToMatchAgainstRegexes(const std::string& toR
 	}
 	if (isLexemeQuoted)
 	{
-		for (const auto& [regex, parsingFunction]: generatedRegexes)
+		for (const auto& [commonMatcher, regex, parsingFunction]: generatedRegexes)
 		{
-			if (std::smatch match; std::regex_match(strippedLexeme, match, regex))
+			if (commonMatcher ? commonMatcher(strippedLexeme) : std::regex_match(strippedLexeme, regex))
 			{
 				parsingFunction(toReturn, theStream);
 				return true;
