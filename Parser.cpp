@@ -5,6 +5,7 @@
 #include <cctype>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 
 #include "CommonRegexes.h"
 #include "Log.h"
@@ -50,6 +51,13 @@ std::string getNextLexeme(std::istream& theStream);
 
 namespace
 {
+
+// Moves the stream to the character after the next newline.
+void skipRestOfLine(std::istream& theStream)
+{
+	theStream.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+}
+
 // Hand-written matchers for the patterns in CommonRegexes.h. Each accepts exactly what std::regex_match accepts for its pattern.
 // '.' in ECMAScript matches anything but a line break.
 
@@ -163,8 +171,7 @@ bool startsWithEquals(std::istream& theStream)
 		}
 		if (character == '#')
 		{
-			std::string comment;
-			std::getline(theStream, comment);
+			skipRestOfLine(theStream);
 			continue;
 		}
 		break;
@@ -246,7 +253,6 @@ void commonItems::parser::parseStream(std::istream& theStream)
 {
 	auto braceDepth = 0;
 	auto value = false; // tracker to indicate whether we reached the value part of key=value pair
-	std::string tokensSoFar;
 	scalar.reset();
 
 	// An item's value is meant to be a block. Should it be a lone value instead (religion = none), we note it down and stop there,
@@ -263,7 +269,6 @@ void commonItems::parser::parseStream(std::istream& theStream)
 			scalar = remQuotes(*next);
 			return;
 		}
-		tokensSoFar = "=" + *next;
 		value = true;
 		braceDepth = 1;
 	}
@@ -272,7 +277,6 @@ void commonItems::parser::parseStream(std::istream& theStream)
 	{
 		if (auto token = getNextToken(theStream); token)
 		{
-			tokensSoFar += *token;
 			if (*token == "=" || *token == "?=")
 			{
 				if (!value)
@@ -282,11 +286,12 @@ void commonItems::parser::parseStream(std::istream& theStream)
 				}
 
 				// value is positive, meaning we were at value, and now we're hitting an equal. This is bad. We need to
-				// manually fast-forward to brace-lvl 0 and die.
+				// manually fast-forward to brace-lvl 0 and die. The token history is only built here, since the common
+				// flow never reports it. A block that is never closed ends at the end of the stream.
+				std::string tokensSoFar = *token;
 				char inputChar;
-				while (braceDepth)
+				while (braceDepth != 0 && theStream >> inputChar)
 				{
-					theStream >> inputChar;
 					if (inputChar == '{')
 						braceDepth++;
 					if (inputChar == '}')
@@ -486,8 +491,7 @@ std::string commonItems::getNextLexeme(std::istream& theStream)
 
 		if (!inQuotes && inputChar == '#')
 		{
-			std::string bitBucket;
-			std::getline(theStream, bitBucket);
+			skipRestOfLine(theStream);
 			if (!toReturn.empty())
 				break;
 		}
