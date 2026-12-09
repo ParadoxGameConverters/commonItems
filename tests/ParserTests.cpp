@@ -10,6 +10,48 @@
 #include <vector>
 
 
+namespace
+{
+// Whether a parser with only this regex registered hands the lexeme to it.
+bool parserMatches(const std::string& pattern, const std::string& lexeme)
+{
+	auto matched = false;
+	commonItems::parser parser;
+	parser.registerRegex(pattern, [&matched]([[maybe_unused]] const std::string& unused, [[maybe_unused]] std::istream& theStream) {
+		matched = true;
+	});
+	std::stringstream input{lexeme};
+	parser.parseStream(input);
+	return matched;
+}
+
+void expectSameAsStdRegex(const std::string& pattern, const std::vector<std::string>& lexemes)
+{
+	// The parser tries the lexeme as it is, then a quoted one without its quotes.
+	const std::regex regex(pattern);
+	for (const auto& lexeme: lexemes)
+	{
+		const auto quoted = lexeme.size() >= 2 && lexeme.starts_with('"') && lexeme.ends_with('"');
+		const auto expected = std::regex_match(lexeme, regex) || (quoted && std::regex_match(lexeme.substr(1, lexeme.size() - 2), regex));
+		EXPECT_EQ(expected, parserMatches(pattern, lexeme)) << pattern << " on " << lexeme;
+	}
+}
+
+
+std::string parseAndCaptureLog(commonItems::parser& parser, std::istream& theStream)
+{
+	std::stringstream log;
+	const auto std_out_buf = std::cout.rdbuf();
+	std::cout.rdbuf(log.rdbuf());
+
+	parser.parseStream(theStream);
+
+	std::cout.rdbuf(std_out_buf);
+	return log.str();
+}
+
+} // namespace
+
 
 TEST(Parser_Tests, AbsorbBOMAbsorbsBOM)
 {
@@ -700,33 +742,6 @@ TEST(Parser_Tests, LoneValuesOnExistsEqualsAreNoted)
 	EXPECT_EQ("none", *parser.getScalar());
 }
 
-namespace
-{
-// Whether a parser with only this regex registered hands the lexeme to it.
-bool parserMatches(const std::string& pattern, const std::string& lexeme)
-{
-	auto matched = false;
-	commonItems::parser parser;
-	parser.registerRegex(pattern, [&matched]([[maybe_unused]] const std::string& unused, [[maybe_unused]] std::istream& theStream) {
-		matched = true;
-	});
-	std::stringstream input{lexeme};
-	parser.parseStream(input);
-	return matched;
-}
-
-void expectSameAsStdRegex(const std::string& pattern, const std::vector<std::string>& lexemes)
-{
-	// The parser tries the lexeme as it is, then a quoted one without its quotes.
-	const std::regex regex(pattern);
-	for (const auto& lexeme: lexemes)
-	{
-		const auto quoted = lexeme.size() >= 2 && lexeme.starts_with('"') && lexeme.ends_with('"');
-		const auto expected = std::regex_match(lexeme, regex) || (quoted && std::regex_match(lexeme.substr(1, lexeme.size() - 2), regex));
-		EXPECT_EQ(expected, parserMatches(pattern, lexeme)) << pattern << " on " << lexeme;
-	}
-}
-} // namespace
 
 TEST(Parser_Tests, CatchallRegexMatchesAsStdRegexDoes)
 {
@@ -879,50 +894,21 @@ TEST(Parser_Tests, CommentsAfterValuesAreSkipped)
 	input << "} # a comment after the closing brace\n";
 	input << "#";
 
-	class Test: commonItems::parser
-	{
-	  public:
-		explicit Test(std::istream& stream)
-		{
-			registerRegex(commonItems::catchallRegex, [this](const std::string& keyword, std::istream& theStream) {
-				if (keyword == "fourth")
-				{
-					for (const auto& string: commonItems::getStrings(theStream))
-						values[keyword] += string + ";";
-				}
-				else
-					values[keyword] = commonItems::getString(theStream);
-			});
-			parseStream(stream);
-		}
-		std::map<std::string, std::string> values;
-	};
-	const auto test = Test(input);
+	std::map<std::string, std::string> values;
+	std::vector<std::string> blockValues;
+	commonItems::parser parser;
+	parser.registerKeyword("fourth", [&blockValues](std::istream& theStream) {
+		blockValues = commonItems::getStrings(theStream);
+	});
+	parser.registerRegex(commonItems::catchallRegex, [&values](const std::string& keyword, std::istream& theStream) {
+		values[keyword] = commonItems::getString(theStream);
+	});
+	parser.parseStream(input);
 
-	EXPECT_THAT(test.values,
-		 testing::ElementsAre(testing::Pair("first", "value"),
-			  testing::Pair("fourth", "value4;"),
-			  testing::Pair("second", "quoted # not a comment"),
-			  testing::Pair("third", "value3")));
+	EXPECT_THAT(values,
+		 testing::UnorderedElementsAre(testing::Pair("first", "value"), testing::Pair("second", "quoted # not a comment"), testing::Pair("third", "value3")));
+	EXPECT_THAT(blockValues, testing::ElementsAre("value4"));
 }
-
-
-namespace
-{
-
-std::string parseAndCaptureLog(commonItems::parser& parser, std::istream& theStream)
-{
-	std::stringstream log;
-	const auto std_out_buf = std::cout.rdbuf();
-	std::cout.rdbuf(log.rdbuf());
-
-	parser.parseStream(theStream);
-
-	std::cout.rdbuf(std_out_buf);
-	return log.str();
-}
-
-} // namespace
 
 
 TEST(Parser_Tests, BrokenTokenWarningQuotesTheOffendingTokenAndTheRestOfTheBlock)
