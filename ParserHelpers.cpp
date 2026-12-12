@@ -637,6 +637,10 @@ stringOfItem::stringOfItem(std::istream& theStream)
 			}
 		}
 	}
+	else
+	{
+		theScalar = remQuotes(next); // A lone value: "= none".
+	}
 }
 
 
