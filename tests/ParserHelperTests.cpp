@@ -1042,6 +1042,46 @@ TEST(ParserHelper_Tests, StringOfItemHandlesMismatchedQuotes)
 }
 
 
+TEST(ParserHelper_Tests, StringOfItemTellsLoneValuesFromBlocks)
+{
+	// override_name is a loc key, unless the country is named after its dynasty. Then it's a whole localization structure.
+	std::stringstream input;
+	input >> std::noskipws;
+	input << "= \"kazusa_province\"\n";
+	input << "= { key = \"game_dynasty_name_struct_notooltip\" }\n";
+	input << "= none\n";
+
+	const commonItems::stringOfItem locKey(input);
+	const commonItems::stringOfItem locStructure(input);
+	const commonItems::stringOfItem nothing(input);
+
+	EXPECT_TRUE(locKey.foundScalar());
+	EXPECT_EQ("kazusa_province", *locKey.getScalar());
+	EXPECT_EQ("= \"kazusa_province\"", locKey.getString()); // the string is untouched, quotes and all
+
+	EXPECT_FALSE(locStructure.foundScalar());
+	EXPECT_EQ("= { key = \"game_dynasty_name_struct_notooltip\" }", locStructure.getString());
+
+	EXPECT_TRUE(nothing.foundScalar());
+	EXPECT_EQ("none", *nothing.getScalar());
+}
+
+
+TEST(ParserHelper_Tests, StringOfItemCountsColorsAsBlocks)
+{
+	std::stringstream input{"= hsv360 { 40 50 70 }\nnext = rgb"};
+	input >> std::noskipws;
+
+	const commonItems::stringOfItem color(input);
+	commonItems::parser::getNextTokenWithoutMatching(input); // next
+	const commonItems::stringOfItem colorSpaceName(input);
+
+	EXPECT_FALSE(color.foundScalar());
+	EXPECT_TRUE(colorSpaceName.foundScalar());
+	EXPECT_EQ("rgb", *colorSpaceName.getScalar());
+}
+
+
 TEST(ParserHelper_Tests, StringOfItemsConvertsItemsWithinBracesToStrings)
 {
 	std::stringstream input;

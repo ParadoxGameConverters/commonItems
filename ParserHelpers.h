@@ -216,9 +216,14 @@ class stringOfItem: parser
 	explicit stringOfItem(std::istream& theStream);
 
 	[[nodiscard]] std::string getString() const { return theString; }
+	// An item is either a block ("= { ... }", and colors count) or a lone value ("= none"). For a lone value, foundScalar() is true
+	// and getScalar() holds it, unquoted.
+	[[nodiscard]] bool foundScalar() const { return theScalar.has_value(); }
+	[[nodiscard]] const auto& getScalar() const { return theScalar; }
 
   private:
 	std::string theString;
+	std::optional<std::string> theScalar;
 };
 
 
