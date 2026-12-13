@@ -10,26 +10,21 @@
 
 using Name = std::string;
 using Path = std::filesystem::path;
+
 struct Mod
 {
-	Mod() = default;
-	explicit Mod(Name theName, Path thePath): name(std::move(theName)), path(std::move(thePath)) {}
-	explicit Mod(Name theName, Path thePath, std::set<Name> theDependencies):
-		 name(std::move(theName)), path(std::move(thePath)), dependencies(std::move(theDependencies))
-	{
-	}
-	explicit Mod(Name theName, Path thePath, std::set<Name> theDependencies, std::set<Path> theReplacedFolders):
-		 name(std::move(theName)), path(std::move(thePath)), dependencies(std::move(theDependencies)), replacedFolders(std::move(theReplacedFolders))
-	{
-	}
-
-	bool operator==(const Mod& rhs) const { return rhs.name == name && rhs.path == path && rhs.name == name; }
-
 	Name name;
 	Path path;
 	std::set<Name> dependencies;
 	std::set<Path> replacedFolders;
 };
+
+
+// Equality is by identity (name and path) only.
+[[nodiscard]] inline bool operator==(const Mod& lhs, const Mod& rhs)
+{
+	return lhs.name == rhs.name && lhs.path == rhs.path;
+}
 
 
 

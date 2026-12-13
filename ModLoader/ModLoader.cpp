@@ -79,7 +79,7 @@ void commonItems::ModLoader::loadMods(const std::vector<path>& gameModPaths, con
 
 		// All verified mods go into usableMods
 		Log(LogLevel::Info) << "\t\t->> Found potentially useful [" << mod.name << "]: " << possibleModPath->string();
-		usableMods.emplace_back(Mod(mod.name, *possibleModPath, mod.dependencies, mod.replacedFolders));
+		usableMods.emplace_back(Mod{.name = mod.name, .path = *possibleModPath, .dependencies = mod.dependencies, .replacedFolders = mod.replacedFolders});
 	}
 }
 
@@ -329,21 +329,29 @@ void commonItems::ModLoader::fileUnderCategory(const ModParser& theMod, const pa
 	{
 		if (!theMod.isCompressed())
 		{
-			possibleUncompressedMods.emplace_back(
-				 Mod(theMod.getName(), theMod.getFilesystemPath(), theMod.getDependencies(), theMod.getFilesystemReplacedPaths()));
+			possibleUncompressedMods.emplace_back(Mod{.name = theMod.getName(),
+				 .path = theMod.getFilesystemPath(),
+				 .dependencies = theMod.getDependencies(),
+				 .replacedFolders = theMod.getFilesystemReplacedPaths()});
 			Log(LogLevel::Info) << "\t\tFound a potential mod [" << theMod.getName() << "] with a mod file at [" << path.string() << "] and itself at ["
 									  << theMod.getFilesystemPath().string() << "].";
 		}
 		else
 		{
-			possibleCompressedMods.emplace_back(Mod(theMod.getName(), theMod.getFilesystemPath(), theMod.getDependencies(), theMod.getFilesystemReplacedPaths()));
+			possibleCompressedMods.emplace_back(Mod{.name = theMod.getName(),
+				 .path = theMod.getFilesystemPath(),
+				 .dependencies = theMod.getDependencies(),
+				 .replacedFolders = theMod.getFilesystemReplacedPaths()});
 			Log(LogLevel::Info) << "\t\tFound a compressed mod [" << theMod.getName() << "] with a mod file at [" << path.string() << "] and itself at ["
 									  << theMod.getFilesystemPath().string() << "].";
 		}
 	}
 	else
 	{
-		possibleUncompressedMods.emplace_back(Mod(theMod.getName(), theMod.getFilesystemPath(), theMod.getDependencies(), theMod.getFilesystemReplacedPaths()));
+		possibleUncompressedMods.emplace_back(Mod{.name = theMod.getName(),
+			 .path = theMod.getFilesystemPath(),
+			 .dependencies = theMod.getDependencies(),
+			 .replacedFolders = theMod.getFilesystemReplacedPaths()});
 		Log(LogLevel::Info) << "\t\tFound a potential meta-mod [" << theMod.getName() << "] at [" << theMod.getFilesystemPath().string() << "].";
 	}
 }
