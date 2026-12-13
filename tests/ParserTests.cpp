@@ -260,6 +260,27 @@ TEST(Parser_Tests, QuotedValuesWithEscapedQuotesAreParsed)
 }
 
 
+TEST(Parser_Tests, QuotedStringRegexMatchesKeysWithEscapedQuotes)
+{
+	std::stringstream input{R"("More \"This is you\" Flavor"="mod/more_this_is_you_flavor.mod")"};
+	std::vector<std::string> keys;
+	std::vector<std::string> values;
+	commonItems::parser parser;
+	parser.registerRegex(commonItems::quotedStringRegex, [&keys, &values](const std::string& key, std::istream& theStream) {
+		keys.push_back(key);
+		values.push_back(commonItems::getString(theStream));
+	});
+
+	parser.parseStream(input);
+
+	const std::string expected_key = R"("More \"This is you\" Flavor")";
+	ASSERT_EQ(1, keys.size());
+	EXPECT_EQ(expected_key, keys[0]);
+	ASSERT_EQ(1, values.size());
+	EXPECT_EQ("mod/more_this_is_you_flavor.mod", values[0]);
+}
+
+
 TEST(Parser_Tests, StringLiteralsAreParsed)
 {
 	std::stringstream input{"key = R\"(value \"quote\" string)\""};
@@ -765,7 +786,21 @@ TEST(Parser_Tests, FloatRegexesMatchAsStdRegexDoes)
 
 TEST(Parser_Tests, StringRegexesMatchAsStdRegexDoes)
 {
-	const std::vector<std::string> lexemes{"word", "with_underscore", "a^b", "a[b", "a]b", "a\"b", "\"quoted\"", "\"two words\"", "\"\"", "\xC3\xA9t\xC3\xA9"};
+	const std::vector<std::string> lexemes{"word",
+		 "with_underscore",
+		 "a^b",
+		 "a[b",
+		 "a]b",
+		 "a\"b",
+		 "\"quoted\"",
+		 "\"two words\"",
+		 "\"\"",
+		 "\xC3\xA9t\xC3\xA9",
+		 "\"a\\\\\"",
+		 "\"a\\\"",
+		 "\"C:\\path\"",
+		 "\"C:\\path\\\"",
+		 "\"More \\\"This is you\\\" Flavor\""};
 	expectSameAsStdRegex(commonItems::stringRegex, lexemes);
 	expectSameAsStdRegex(commonItems::quotedStringRegex, lexemes);
 }
@@ -985,6 +1020,42 @@ TEST(Parser_Tests, LexerSkipsCommentsLongerThanTheStreamBuffer)
 	const auto second = commonItems::parser::getNextTokenWithoutMatching(input);
 	ASSERT_TRUE(second.has_value());
 	EXPECT_EQ("second", *second);
+}
+
+
+TEST(Parser_Tests, LexerEndsQuotedStringAfterEvenBackslashRun)
+{
+	std::stringstream input{R"("a\\" = value)"};
+
+	const auto token = commonItems::parser::getNextTokenWithoutMatching(input);
+
+	const std::string expected = R"("a\\")";
+	ASSERT_TRUE(token.has_value());
+	EXPECT_EQ(expected, *token);
+}
+
+
+TEST(Parser_Tests, LexerKeepsQuoteEscapedByOddBackslashRunInQuotedString)
+{
+	std::stringstream input{R"("a\\\" b" = value)"};
+
+	const auto token = commonItems::parser::getNextTokenWithoutMatching(input);
+
+	const std::string expected = R"("a\\\" b")";
+	ASSERT_TRUE(token.has_value());
+	EXPECT_EQ(expected, *token);
+}
+
+
+TEST(Parser_Tests, LexerKeepsEscapedQuoteInQuotedString)
+{
+	std::stringstream input{R"("a\"b" = value)"};
+
+	const auto token = commonItems::parser::getNextTokenWithoutMatching(input);
+
+	const std::string expected = R"("a\"b")";
+	ASSERT_TRUE(token.has_value());
+	EXPECT_EQ(expected, *token);
 }
 
 
