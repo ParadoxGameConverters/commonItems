@@ -23,7 +23,10 @@ inline constexpr const char* quotedFloatRegex = R"("-?\d+(\.\d+)?")";
 
 // strings
 inline constexpr const char* stringRegex = R"([^[:s:]={}\[\]"]+)";
-inline constexpr const char* quotedStringRegex = R"("[^\n"]+")";
+// A quoted string can contain escaped quotes, as the lexer produces: "More \"This is you\" Flavor".
+// A backslash escapes the next character unless it's a newline, so \" is part of the string while an unterminated
+// string is not. std::regex_match and the parser's matcher both require a whole-input match.
+inline constexpr const char* quotedStringRegex = R"("(?:[^"\\\n]|\\[^\n])+")";
 
 // dates
 inline constexpr const char* dateRegex = R"(\d+[.]\d+[.]\d+)";
