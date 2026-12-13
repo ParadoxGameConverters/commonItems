@@ -32,7 +32,7 @@ TEST(ModLoaderTests, LoadModsLogsWhenNoMods)
 
 TEST(ModLoaderTests, ModsByPathCanBeLocatedUnpackedAndUpdated)
 {
-	Mods incomingMods;														  // this is what comes from the save
+	Mods incomingMods;																				// this is what comes from the save
 	incomingMods.emplace_back(Mod{.name = "Some mod", .path = "mod/themod.mod"}); // mod's in fact named "The Mod" in the file.
 
 	commonItems::ModLoader modLoader;
@@ -48,7 +48,7 @@ TEST(ModLoaderTests, ModsByPathCanBeLocatedUnpackedAndUpdated)
 
 TEST(ModLoaderTests, ModsByNameCanBeLocatedUnpackedAndUpdated)
 {
-	Mods incomingMods;									  // this is what comes from the save
+	Mods incomingMods;															// this is what comes from the save
 	incomingMods.emplace_back(Mod{.name = "The Mod", .path = ""}); // No path given, old-style mod inputs.
 
 	commonItems::ModLoader modLoader;
@@ -64,7 +64,7 @@ TEST(ModLoaderTests, ModsByNameCanBeLocatedUnpackedAndUpdated)
 
 TEST(ModLoaderTests, ModsByNameCanBeLocatedByMetadataUnpackedAndUpdated)
 {
-	Mods incomingMods;												  // this is what comes from the save
+	Mods incomingMods;																		// this is what comes from the save
 	incomingMods.emplace_back(Mod{.name = "The Metadata Mod", .path = ""}); // No path given, old-style mod inputs.
 
 	commonItems::ModLoader modLoader;
@@ -81,9 +81,9 @@ TEST(ModLoaderTests, ModsByNameCanBeLocatedByMetadataUnpackedAndUpdated)
 TEST(ModLoaderTests, BrokenMissingAndNonexistentModsAreDiscarded)
 {
 	Mods incomingMods;
-	incomingMods.emplace_back(Mod{.name = "", .path = "mod/themod.mod"});								  // no name given but valid!
-	incomingMods.emplace_back(Mod{.name = "Broken mod", .path = "mod/brokenmod.mod"});			  // no path
-	incomingMods.emplace_back(Mod{.name = "Missing mod", .path = "mod/missingmod.mod"});			  // missing directory
+	incomingMods.emplace_back(Mod{.name = "", .path = "mod/themod.mod"});								// no name given but valid!
+	incomingMods.emplace_back(Mod{.name = "Broken mod", .path = "mod/brokenmod.mod"});				// no path
+	incomingMods.emplace_back(Mod{.name = "Missing mod", .path = "mod/missingmod.mod"});			// missing directory
 	incomingMods.emplace_back(Mod{.name = "Nonexistent mod", .path = "mod/nonexistentmod.mod"}); // doesn't exist.
 
 	commonItems::ModLoader modLoader;
@@ -127,10 +127,10 @@ TEST(ModLoaderTests, BrokenCompressedModsAreSkipped)
 
 TEST(ModLoaderTests, MultipleModDirectoriesCanBeLoaded)
 {
-	Mods incomingMods;														// this is what comes from the save
-	incomingMods.emplace_back(Mod{.name = "The Mod", .path = ""});					// No path given, old-style mod inputs.
+	Mods incomingMods;																			 // this is what comes from the save
+	incomingMods.emplace_back(Mod{.name = "The Mod", .path = ""});					 // No path given, old-style mod inputs.
 	incomingMods.emplace_back(Mod{.name = "The Metadata Mod Two", .path = ""}); // No path given, old-style mod inputs.
-	incomingMods.emplace_back(Mod{.name = "The Metadata Mod", .path = ""});		// No path given, old-style mod inputs.
+	incomingMods.emplace_back(Mod{.name = "The Metadata Mod", .path = ""});		 // No path given, old-style mod inputs.
 
 	commonItems::ModLoader modLoader;
 	// SteamModsFolder/529340 is Vic3's steam workshop mod folder
