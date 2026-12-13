@@ -11,14 +11,49 @@ using testing::UnorderedElementsAre;
 
 
 
-
-
-TEST(ModTests, ParenthesizedModsCompareEqualByNameAndPath)
+// Equality is by name and path only: dependencies and replacedFolders are derived by ModLoader
+// after a mod is located, so they must not affect equality.
+TEST(ModTests, ParenthesizedModsWithSameNameAndPathCompareEqual)
 {
-	const std::vector<Mod> mods{Mod{"", "modfilename1.mod"}, Mod{"", "oddlyshaped.mod.mod.mod.mod"}};
+	const Mod mod("The Mod", "mod/themod.mod");
 
-	EXPECT_THAT(mods, UnorderedElementsAre(Mod("", "oddlyshaped.mod.mod.mod.mod"), Mod("", "modfilename1.mod")));
+	EXPECT_EQ(mod, Mod("The Mod", "mod/themod.mod"));
+}
 
-	const Mod expected{.name = "The Mod", .path = "mod/themod.mod", .dependencies = {"Packed Mod"}};
-	EXPECT_EQ(Mod("The Mod", "mod/themod.mod"), expected);
+
+TEST(ModTests, ParenthesizedModsWithDifferentDependenciesCompareEqual)
+{
+	const Mod mod("The Mod", "mod/themod.mod", std::set<Name>{"Packed Mod"});
+
+	EXPECT_EQ(mod, Mod("The Mod", "mod/themod.mod", std::set<Name>{"Missing Mod"}));
+	EXPECT_EQ(mod, Mod("The Mod", "mod/themod.mod"));
+}
+
+
+TEST(ModTests, ParenthesizedModsWithDifferentReplacedFoldersCompareEqual)
+{
+	const Mod mod("The Mod", "mod/themod.mod", {}, std::set<Path>{"common"});
+
+	EXPECT_EQ(mod, Mod("The Mod", "mod/themod.mod", {}, std::set<Path>{"history"}));
+	EXPECT_EQ(mod, Mod("The Mod", "mod/themod.mod"));
+}
+
+
+TEST(ModTests, ParenthesizedModsWithDifferentNamesDoNotCompareEqual)
+{
+	EXPECT_NE(Mod("The Mod", "mod/themod.mod"), Mod("A Different Mod", "mod/themod.mod"));
+}
+
+
+TEST(ModTests, ParenthesizedModsWithDifferentPathsDoNotCompareEqual)
+{
+	EXPECT_NE(Mod("The Mod", "mod/themod.mod"), Mod("The Mod", "mod/a_different_mod.mod"));
+}
+
+
+TEST(ModTests, VectorOfParenthesizedModsCanBeMatchedUnordered)
+{
+	const std::vector<Mod> mods{Mod("First Mod", "mod/first.mod"), Mod("Second Mod", "mod/second.mod")};
+
+	EXPECT_THAT(mods, UnorderedElementsAre(Mod("Second Mod", "mod/second.mod"), Mod("First Mod", "mod/first.mod")));
 }
