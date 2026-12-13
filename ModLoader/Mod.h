@@ -13,10 +13,10 @@ using Path = std::filesystem::path;
 
 struct Mod
 {
-	Name name{};
-	Path path{};
-	std::set<Name> dependencies{};
-	std::set<Path> replacedFolders{};
+	Name name;
+	Path path;
+	std::set<Name> dependencies;
+	std::set<Path> replacedFolders;
 };
 
 
