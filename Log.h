@@ -19,6 +19,10 @@
 //  * LogLevel::Debug
 //  * LogLevel::Progress - this is used to set the progress bar in the Fronter by passing an integer specifying the percentage.
 //
+// Messages below a configurable minimum level are discarded, both for the file and the console. The default minimum is LogLevel::Debug,
+// so everything is logged until the minimum is raised, e.g. with Log::setLogLevel(LogLevel::Info) to turn off debug logging.
+// LogLevel::Progress and LogLevel::Notice are special-purpose channels rather than severity levels, and are never filtered out.
+//
 // Note that Log will clear log.txt file not on program startup but on first use within a program. To prevent confusion, clear log.txt manually in main.cpp or
 // just export converter version or a similar log to clear it.
 
@@ -50,6 +54,9 @@ class Log
 	Log operator=(const Log&) = delete;
 	Log(Log&&) = delete;
 	Log operator=(Log&&) = delete;
+
+	// Messages below the minimum level are discarded. Defaults to LogLevel::Debug (log everything).
+	static void setLogLevel(LogLevel minimumLevel);
 
 	template <class T> Log& operator<<(T t)
 	{

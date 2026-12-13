@@ -7,6 +7,50 @@
 
 
 
+namespace
+{
+
+LogLevel minimumLogLevel = LogLevel::Debug;
+
+// Severity ranking, most severe first. Progress and Notice are special-purpose channels rather than severity levels,
+// so they have no rank here and are never filtered out.
+int severityRank(const LogLevel level)
+{
+	switch (level)
+	{
+		case LogLevel::Error:
+			return 0;
+		case LogLevel::Warning:
+			return 1;
+		case LogLevel::Info:
+			return 2;
+		case LogLevel::Debug:
+			return 3;
+		default:
+			return -1;
+	}
+}
+
+bool isSuppressed(const LogLevel level)
+{
+	const int rank = severityRank(level);
+	const int minimumRank = severityRank(minimumLogLevel);
+	if (rank < 0 || minimumRank < 0)
+	{
+		return false;
+	}
+	return rank > minimumRank;
+}
+
+} // namespace
+
+
+void Log::setLogLevel(const LogLevel minimumLevel)
+{
+	minimumLogLevel = minimumLevel;
+}
+
+
 Log::Log(LogLevel level): logLevel(level)
 {
 	static bool log_file_created = false;
@@ -21,6 +65,11 @@ Log::Log(LogLevel level): logLevel(level)
 
 Log::~Log()
 {
+	if (isSuppressed(logLevel))
+	{
+		return;
+	}
+
 	logMessageStream << std::endl;
 	const auto logMessage = logMessageStream.str();
 	WriteToConsole(logLevel, logMessage); // write to the console for the sake of tests and Frontend

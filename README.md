@@ -33,7 +33,7 @@ A class and some helpers representing the version of a Paradox game.
 Simple cpp functions to convert strings from cp1251 to utf8 and from utf8 to cp1251.
 
 ### Log.h
-A class to log information during conversion.
+A class to log information during conversion. Messages below a configurable minimum level can be suppressed with `Log::setLogLevel()`, e.g. to turn off debug logging.
 
 ### OSCompatibilityLayer.h
 A module to abstract many Operating System dependent functions.
