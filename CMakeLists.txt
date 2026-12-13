@@ -92,6 +92,7 @@ set(tests
 	"tests/ModFilesystemTests.cpp"
     "tests/ModLoaderTests.cpp"
     "tests/ModParserTests.cpp"
+    "tests/ModTests.cpp"
     "tests/OSCompatibilityLayerTests.cpp"
     "tests/ParserHelperTests.cpp"
     "tests/ParserTests.cpp"

@@ -33,7 +33,7 @@ TEST(ModLoaderTests, LoadModsLogsWhenNoMods)
 TEST(ModLoaderTests, ModsByPathCanBeLocatedUnpackedAndUpdated)
 {
 	Mods incomingMods;														  // this is what comes from the save
-	incomingMods.emplace_back(Mod("Some mod", "mod/themod.mod")); // mod's in fact named "The Mod" in the file.
+	incomingMods.emplace_back(Mod{.name = "Some mod", .path = "mod/themod.mod"}); // mod's in fact named "The Mod" in the file.
 
 	commonItems::ModLoader modLoader;
 	modLoader.loadMods("GameDocumentsFolder", incomingMods);
@@ -49,7 +49,7 @@ TEST(ModLoaderTests, ModsByPathCanBeLocatedUnpackedAndUpdated)
 TEST(ModLoaderTests, ModsByNameCanBeLocatedUnpackedAndUpdated)
 {
 	Mods incomingMods;									  // this is what comes from the save
-	incomingMods.emplace_back(Mod("The Mod", "")); // No path given, old-style mod inputs.
+	incomingMods.emplace_back(Mod{.name = "The Mod", .path = ""}); // No path given, old-style mod inputs.
 
 	commonItems::ModLoader modLoader;
 	modLoader.loadMods("GameDocumentsFolder", incomingMods);
@@ -65,7 +65,7 @@ TEST(ModLoaderTests, ModsByNameCanBeLocatedUnpackedAndUpdated)
 TEST(ModLoaderTests, ModsByNameCanBeLocatedByMetadataUnpackedAndUpdated)
 {
 	Mods incomingMods;												  // this is what comes from the save
-	incomingMods.emplace_back(Mod("The Metadata Mod", "")); // No path given, old-style mod inputs.
+	incomingMods.emplace_back(Mod{.name = "The Metadata Mod", .path = ""}); // No path given, old-style mod inputs.
 
 	commonItems::ModLoader modLoader;
 	modLoader.loadMods("GameDocumentsFolder", incomingMods);
@@ -81,10 +81,10 @@ TEST(ModLoaderTests, ModsByNameCanBeLocatedByMetadataUnpackedAndUpdated)
 TEST(ModLoaderTests, BrokenMissingAndNonexistentModsAreDiscarded)
 {
 	Mods incomingMods;
-	incomingMods.emplace_back(Mod("", "mod/themod.mod"));								  // no name given but valid!
-	incomingMods.emplace_back(Mod("Broken mod", "mod/brokenmod.mod"));			  // no path
-	incomingMods.emplace_back(Mod("Missing mod", "mod/missingmod.mod"));			  // missing directory
-	incomingMods.emplace_back(Mod("Nonexistent mod", "mod/nonexistentmod.mod")); // doesn't exist.
+	incomingMods.emplace_back(Mod{.name = "", .path = "mod/themod.mod"});								  // no name given but valid!
+	incomingMods.emplace_back(Mod{.name = "Broken mod", .path = "mod/brokenmod.mod"});			  // no path
+	incomingMods.emplace_back(Mod{.name = "Missing mod", .path = "mod/missingmod.mod"});			  // missing directory
+	incomingMods.emplace_back(Mod{.name = "Nonexistent mod", .path = "mod/nonexistentmod.mod"}); // doesn't exist.
 
 	commonItems::ModLoader modLoader;
 	modLoader.loadMods("GameDocumentsFolder", incomingMods);
@@ -99,7 +99,7 @@ TEST(ModLoaderTests, BrokenMissingAndNonexistentModsAreDiscarded)
 TEST(ModLoaderTests, CompressedModsCanBeUnpacked)
 {
 	Mods incomingMods;
-	incomingMods.emplace_back(Mod("some packed mod", "mod/packedmod.mod"));
+	incomingMods.emplace_back(Mod{.name = "some packed mod", .path = "mod/packedmod.mod"});
 
 	commonItems::ModLoader modLoader;
 	modLoader.loadMods("GameDocumentsFolder", incomingMods);
@@ -115,7 +115,7 @@ TEST(ModLoaderTests, CompressedModsCanBeUnpacked)
 TEST(ModLoaderTests, BrokenCompressedModsAreSkipped)
 {
 	Mods incomingMods;
-	incomingMods.emplace_back(Mod("broken packed mod", "mod/brokenpacked.mod"));
+	incomingMods.emplace_back(Mod{.name = "broken packed mod", .path = "mod/brokenpacked.mod"});
 
 	commonItems::ModLoader modLoader;
 	modLoader.loadMods("GameDocumentsFolder", incomingMods);
@@ -128,9 +128,9 @@ TEST(ModLoaderTests, BrokenCompressedModsAreSkipped)
 TEST(ModLoaderTests, MultipleModDirectoriesCanBeLoaded)
 {
 	Mods incomingMods;														// this is what comes from the save
-	incomingMods.emplace_back(Mod("The Mod", ""));					// No path given, old-style mod inputs.
-	incomingMods.emplace_back(Mod("The Metadata Mod Two", "")); // No path given, old-style mod inputs.
-	incomingMods.emplace_back(Mod("The Metadata Mod", ""));		// No path given, old-style mod inputs.
+	incomingMods.emplace_back(Mod{.name = "The Mod", .path = ""});					// No path given, old-style mod inputs.
+	incomingMods.emplace_back(Mod{.name = "The Metadata Mod Two", .path = ""}); // No path given, old-style mod inputs.
+	incomingMods.emplace_back(Mod{.name = "The Metadata Mod", .path = ""});		// No path given, old-style mod inputs.
 
 	commonItems::ModLoader modLoader;
 	// SteamModsFolder/529340 is Vic3's steam workshop mod folder
@@ -152,8 +152,8 @@ TEST(ModLoaderTests, MultipleModDirectoriesCanBeLoaded)
 TEST(ModLoaderTests, MetadataModsByFolderPathCanBeLocated)
 {
 	Mods incomingMods; // EU5 saves name mods by the folder they were in when saving, often on another machine.
-	incomingMods.emplace_back(Mod("", "C:/Program Files (x86)/Steam/steamapps/workshop/content/529340/the_metadata_mod_two/"));
-	incomingMods.emplace_back(Mod("", "D:/Somewhere/Else/mod/the_metadata_mod"));
+	incomingMods.emplace_back(Mod{.name = "", .path = "C:/Program Files (x86)/Steam/steamapps/workshop/content/529340/the_metadata_mod_two/"});
+	incomingMods.emplace_back(Mod{.name = "", .path = "D:/Somewhere/Else/mod/the_metadata_mod"});
 
 	commonItems::ModLoader modLoader;
 	modLoader.loadMods(std::vector<std::filesystem::path>{"GameDocumentsFolder/mod", "SteamModsFolder/529340"}, incomingMods);
@@ -170,7 +170,7 @@ TEST(ModLoaderTests, MetadataModsByFolderPathCanBeLocated)
 TEST(ModLoaderTests, MetadataModsByFolderPathMissingOnDiskAreDiscarded)
 {
 	Mods incomingMods;
-	incomingMods.emplace_back(Mod("", "C:/Program Files (x86)/Steam/steamapps/workshop/content/3450310/3600623918/"));
+	incomingMods.emplace_back(Mod{.name = "", .path = "C:/Program Files (x86)/Steam/steamapps/workshop/content/3450310/3600623918/"});
 
 	commonItems::ModLoader modLoader;
 	modLoader.loadMods(std::vector<std::filesystem::path>{"GameDocumentsFolder/mod", "SteamModsFolder/529340"}, incomingMods);
