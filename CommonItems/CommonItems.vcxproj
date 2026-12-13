@@ -35,6 +35,14 @@
     <ClCompile Include="..\StringUtils.cpp" />
     <ClCompile Include="..\targa.cpp" />
     <ClCompile Include="..\WinUtils.cpp" />
+    <ClCompile Include="..\external\anyascii\anyascii.c">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+    </ClCompile>
+    <ClCompile Include="..\external\anyascii\utf8.c">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\BulkParser.h" />
@@ -59,6 +67,8 @@
     <ClInclude Include="..\ParserHelpers.h" />
     <ClInclude Include="..\StringUtils.h" />
     <ClInclude Include="..\targa.h" />
+    <ClInclude Include="..\external\anyascii\anyascii.h" />
+    <ClInclude Include="..\external\anyascii\utf8.h" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\README.md" />

@@ -10,6 +10,9 @@
     <Filter Include="commonItems\ModLoader">
       <UniqueIdentifier>{bc3a345e-6dbd-4b20-9be5-31bb5765758f}</UniqueIdentifier>
     </Filter>
+    <Filter Include="external">
+      <UniqueIdentifier>{b3477c0c-0447-42fa-a716-b4c45e1827bc}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\BulkParser.cpp">
@@ -74,6 +77,12 @@
     </ClCompile>
     <ClCompile Include="..\ModLoader\ModParser.cpp">
       <Filter>commonItems\ModLoader</Filter>
+    </ClCompile>
+    <ClCompile Include="..\external\anyascii\anyascii.c">
+      <Filter>external</Filter>
+    </ClCompile>
+    <ClCompile Include="..\external\anyascii\utf8.c">
+      <Filter>external</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -142,6 +151,12 @@
     </ClInclude>
     <ClInclude Include="..\ModLoader\ModParser.h">
       <Filter>commonItems\ModLoader</Filter>
+    </ClInclude>
+    <ClInclude Include="..\external\anyascii\anyascii.h">
+      <Filter>external</Filter>
+    </ClInclude>
+    <ClInclude Include="..\external\anyascii\utf8.h">
+      <Filter>external</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
