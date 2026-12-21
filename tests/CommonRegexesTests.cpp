@@ -303,6 +303,34 @@ TEST(CommonRegexes_Tests, QuotedStringRegexMatchesQuotedStringContainingEquals)
 }
 
 
+TEST(CommonRegexes_Tests, QuotedStringRegexMatchesEscapedQuotes)
+{
+	std::smatch match;
+	const std::string test_string(R"("a\"b")");
+	EXPECT_TRUE(std::regex_match(test_string, match, std::regex(commonItems::quotedStringRegex)));
+	const std::string test_string_two(R"("More \"This is you\" Flavor")");
+	EXPECT_TRUE(std::regex_match(test_string_two, match, std::regex(commonItems::quotedStringRegex)));
+	const std::string test_string_three(R"("C:\Program Files\Steam")");
+	EXPECT_TRUE(std::regex_match(test_string_three, match, std::regex(commonItems::quotedStringRegex)));
+	const std::string test_string_four(R"("a\\")");
+	EXPECT_TRUE(std::regex_match(test_string_four, match, std::regex(commonItems::quotedStringRegex)));
+}
+
+
+TEST(CommonRegexes_Tests, QuotedStringRegexDoesntMatchUnescapedInternalQuotes)
+{
+	std::smatch match;
+	const std::string test_string(R"("a"b")");
+	EXPECT_FALSE(std::regex_match(test_string, match, std::regex(commonItems::quotedStringRegex)));
+	const std::string test_string_two(R"("a\")");
+	EXPECT_FALSE(std::regex_match(test_string_two, match, std::regex(commonItems::quotedStringRegex)));
+	const std::string test_string_three(R"("C:\path\")");
+	EXPECT_FALSE(std::regex_match(test_string_three, match, std::regex(commonItems::quotedStringRegex)));
+	const std::string test_string_four("\"multi\nline\"");
+	EXPECT_FALSE(std::regex_match(test_string_four, match, std::regex(commonItems::quotedStringRegex)));
+}
+
+
 TEST(CommonRegexes_Tests, DateRegexMatchesDates)
 {
 	std::smatch match;

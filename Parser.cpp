@@ -58,6 +58,15 @@ void skipRestOfLine(std::istream& theStream)
 	theStream.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
 }
 
+// A quote is escaped by an odd run of backslashes in front of it, as in the matcher for quotedStringRegex.
+bool isQuoteEscaped(const std::string_view lexeme)
+{
+	auto backslashRun = std::string_view::size_type{0};
+	for (auto it = lexeme.rbegin(); it != lexeme.rend() && *it == '\\'; ++it)
+		++backslashRun;
+	return backslashRun % 2 != 0;
+}
+
 // Hand-written matchers for the patterns in CommonRegexes.h. Each accepts exactly what std::regex_match accepts for its pattern.
 // '.' in ECMAScript matches anything but a line break.
 
@@ -131,10 +140,30 @@ bool matchesString(const std::string_view text)
 	return !text.empty() && text.find_first_of(" \t\n\v\f\r={}[]\"") == std::string_view::npos;
 }
 
-// "[^\n"]+"
+// "(?:[^"\\\n]|\\[^\n])+"
 bool matchesQuotedString(const std::string_view text)
 {
-	return text.size() >= 3 && isQuoted(text) && unquote(text).find_first_of("\n\"") == std::string_view::npos;
+	if (text.size() < 3 || !isQuoted(text))
+		return false;
+	const auto inner = unquote(text);
+	for (auto i = std::string_view::size_type{0}; i < inner.size(); ++i)
+	{
+		const auto character = inner[i];
+		if (character == '\n')
+			return false;
+		if (character == '\\')
+		{
+			// A backslash escapes the next character, so a quote after an odd run of backslashes doesn't close the string.
+			if (i + 1 >= inner.size() || inner[i + 1] == '\n')
+				return false;
+			++i;
+		}
+		else if (character == '"')
+		{
+			return false;
+		}
+	}
+	return true;
 }
 
 using matcherFunction = bool (*)(std::string_view);
@@ -529,7 +558,7 @@ std::string commonItems::getNextLexeme(std::istream& theStream)
 			toReturn += inputChar;
 			break;
 		}
-		else if (inputChar == '"' && inQuotes && previousCharacter != '\\')
+		else if (inputChar == '"' && inQuotes && !isQuoteEscaped(toReturn))
 		{
 			toReturn += inputChar;
 			break;
