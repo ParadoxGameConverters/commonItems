@@ -1,4 +1,8 @@
 #include "../StringUtils.h"
+extern "C"
+{
+#include "../external/anyascii/utf8.h"
+}
 #include <gtest/gtest.h>
 
 
@@ -175,4 +179,43 @@ TEST(StringUtils_Tests, FoldToASCIISurvivesInvalidUTF8Input)
 {
 	// 0xE2 opens a three-byte sequence that "r" doesn't continue.
 	EXPECT_EQ("Eyalet-i Cezayir-i Gb", commonItems::foldToASCII("Eyalet-i Cezayir-i G\xE2rb"));
+}
+
+TEST(StringUtils_Tests, Utf8DecodeDecodesValidCodePoint)
+{
+	uint32_t state = UTF8_ACCEPT;
+	uint32_t codePoint = 0;
+	utf8_decode(&state, &codePoint, 0xC5); // first byte of Ł
+	EXPECT_NE(UTF8_ACCEPT, state);
+	EXPECT_NE(UTF8_REJECT, state);
+	utf8_decode(&state, &codePoint, 0x81); // second byte of Ł
+	EXPECT_EQ(UTF8_ACCEPT, state);
+	EXPECT_EQ(0x0141u, codePoint);
+}
+
+TEST(StringUtils_Tests, Utf8DecodeRejectsByteOutsideByteRange)
+{
+	uint32_t state = UTF8_ACCEPT;
+	uint32_t codePoint = 0;
+	utf8_decode(&state, &codePoint, 0x100);
+
+	EXPECT_EQ(UTF8_REJECT, state);
+}
+
+TEST(StringUtils_Tests, Utf8DecodeRejectsHugeByte)
+{
+	uint32_t state = UTF8_ACCEPT;
+	uint32_t codePoint = 0;
+	utf8_decode(&state, &codePoint, 0xFFFFFFFF);
+
+	EXPECT_EQ(UTF8_REJECT, state);
+}
+
+TEST(StringUtils_Tests, Utf8DecodeRejectsInvalidState)
+{
+	uint32_t state = 1000;
+	uint32_t codePoint = 0;
+	utf8_decode(&state, &codePoint, 'A');
+
+	EXPECT_EQ(UTF8_REJECT, state);
 }

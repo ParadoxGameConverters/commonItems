@@ -45,6 +45,12 @@ static const uint8_t utf8d[] = {
 };
 
 void utf8_decode(uint32_t *state, uint32_t *utf32, uint32_t byte) {
+  if (byte > 0xFFu || *state > 96u || (*state % 12u) != 0u) {
+    *utf32 = 0;
+    *state = UTF8_REJECT;
+    return;
+  }
+
   uint32_t type = utf8d[byte];
 
   *utf32 = (*state != UTF8_ACCEPT) ?

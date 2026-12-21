@@ -5647,6 +5647,7 @@ size_t anyascii(uint_least32_t utf32, const char **ascii) {
 		size_t i0 = (unsigned char) b[lo];
 		size_t i1 = (unsigned char) b[lo + 1];
 		size_t i = (i0 << 8) | i1;
+		if (i + len > (plane == 1 ? sizeof(BANK1) : sizeof(BANK0))) return 0;
 		*ascii = bank + i;
 	}
 	return len;
