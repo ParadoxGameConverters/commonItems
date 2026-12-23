@@ -234,7 +234,7 @@ TEST(Localization_LocalizationDatabase_Tests, LanguageHeaderCanBeFollowedByComme
 TEST(Localization_LocalizationDatabase_Tests, LocalizationsCanBeReadFromFilesystem)
 {
 	commonItems::ModLoader modLoader;
-	modLoader.loadMods("GameDocumentsFolder", {Mod{"The Mod", "mod/themod.mod"}});
+	modLoader.loadMods("GameDocumentsFolder", {Mod{.name = "The Mod", .path = "mod/themod.mod"}});
 	const auto& mods = modLoader.getMods();
 
 	commonItems::ModFilesystem filesystem("game", mods);
@@ -278,7 +278,7 @@ TEST(Localization_LocalizationDatabase_Tests, LocalizationsCanBeReadFromFilesyst
 TEST(Localization_LocalizationDatabase_Tests, LocalizationsCanBeReadFromMetaModFilesystem)
 {
 	commonItems::ModLoader modLoader;
-	modLoader.loadMods("GameDocumentsFolder", {Mod{"The Metadata Mod", ""}});
+	modLoader.loadMods("GameDocumentsFolder", {Mod{.name = "The Metadata Mod", .path = ""}});
 	const auto& mods = modLoader.getMods();
 
 	commonItems::ModFilesystem filesystem("game", mods);

@@ -66,6 +66,7 @@
     <ClCompile Include="ModFilesystemTests.cpp" />
     <ClCompile Include="ModLoaderTests.cpp" />
     <ClCompile Include="ModParserTests.cpp" />
+    <ClCompile Include="ModTests.cpp" />
     <ClCompile Include="OSCompatibilityLayerTests.cpp" />
     <ClCompile Include="ParserHelperTests.cpp" />
     <ClCompile Include="ParserTests.cpp" />

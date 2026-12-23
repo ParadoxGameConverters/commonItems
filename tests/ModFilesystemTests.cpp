@@ -26,7 +26,7 @@ TEST(ModFilesystemTests, FileCanBeFoundInGameRoot)
 
 TEST(ModFilesystemTests, FileIsReplacedByMod)
 {
-	const Mod mod_one("Mod One", "ModFilesystem/GetActualFileLocation/mod_one");
+	const Mod mod_one{.name = "Mod One", .path = "ModFilesystem/GetActualFileLocation/mod_one"};
 	const commonItems::ModFilesystem mod_filesystem("ModFilesystem/GetActualFileLocation/game_root", {mod_one});
 
 	const auto file_path = mod_filesystem.GetActualFileLocation("test_folder/test_file.txt");
@@ -37,8 +37,8 @@ TEST(ModFilesystemTests, FileIsReplacedByMod)
 
 TEST(ModFilesystemTests, LatestModDeterminesFile)
 {
-	const Mod mod_one("Mod One", "ModFilesystem/GetActualFileLocation/mod_one");
-	const Mod mod_two("Mod Two", "ModFilesystem/GetActualFileLocation/mod_two");
+	const Mod mod_one{.name = "Mod One", .path = "ModFilesystem/GetActualFileLocation/mod_one"};
+	const Mod mod_two{.name = "Mod Two", .path = "ModFilesystem/GetActualFileLocation/mod_two"};
 	const commonItems::ModFilesystem mod_filesystem("ModFilesystem/GetActualFileLocation/game_root", {mod_one, mod_two});
 
 	const auto file_path = mod_filesystem.GetActualFileLocation("test_folder/test_file.txt");
@@ -49,9 +49,9 @@ TEST(ModFilesystemTests, LatestModDeterminesFile)
 
 TEST(ModFilesystemTests, ModDoesNotReplaceFileIfFileNotInMod)
 {
-	const Mod mod_one("Mod One", "ModFilesystem/GetActualFileLocation/mod_one");
-	const Mod mod_two("Mod Two", "ModFilesystem/GetActualFileLocation/mod_two");
-	const Mod mod_three("Mod Three", "ModFilesystem/GetActualFileLocation/mod_three");
+	const Mod mod_one{.name = "Mod One", .path = "ModFilesystem/GetActualFileLocation/mod_one"};
+	const Mod mod_two{.name = "Mod Two", .path = "ModFilesystem/GetActualFileLocation/mod_two"};
+	const Mod mod_three{.name = "Mod Three", .path = "ModFilesystem/GetActualFileLocation/mod_three"};
 	const commonItems::ModFilesystem mod_filesystem("ModFilesystem/GetActualFileLocation/game_root", {mod_one, mod_two, mod_three});
 
 	const auto file_path = mod_filesystem.GetActualFileLocation("test_folder/test_file.txt");
@@ -62,9 +62,9 @@ TEST(ModFilesystemTests, ModDoesNotReplaceFileIfFileNotInMod)
 
 TEST(ModFilesystemTests, ReplacePathBlocksEarlierInstancesOfFile)
 {
-	const Mod mod_one("Mod One", "ModFilesystem/GetActualFileLocation/mod_one");
-	const Mod mod_two("Mod Two", "ModFilesystem/GetActualFileLocation/mod_two");
-	const Mod mod_three("Mod Three", "ModFilesystem/GetActualFileLocation/mod_three", {}, {"test_folder"});
+	const Mod mod_one{.name = "Mod One", .path = "ModFilesystem/GetActualFileLocation/mod_one"};
+	const Mod mod_two{.name = "Mod Two", .path = "ModFilesystem/GetActualFileLocation/mod_two"};
+	const Mod mod_three{.name = "Mod Three", .path = "ModFilesystem/GetActualFileLocation/mod_three", .replacedFolders = {"test_folder"}};
 	const commonItems::ModFilesystem mod_filesystem("ModFilesystem/GetActualFileLocation/game_root", {mod_one, mod_two, mod_three});
 
 	const auto file_path = mod_filesystem.GetActualFileLocation("test_folder/test_file.txt");
@@ -74,9 +74,9 @@ TEST(ModFilesystemTests, ReplacePathBlocksEarlierInstancesOfFile)
 
 TEST(ModFilesystemTests, ReplacePathOnlyBlocksActualPath)
 {
-	const Mod mod_one("Mod One", "ModFilesystem/GetActualFileLocation/mod_one");
-	const Mod mod_two("Mod Two", "ModFilesystem/GetActualFileLocation/mod_two");
-	const Mod mod_three("Mod Three", "ModFilesystem/GetActualFileLocation/mod_three", {}, {"test_fold"});
+	const Mod mod_one{.name = "Mod One", .path = "ModFilesystem/GetActualFileLocation/mod_one"};
+	const Mod mod_two{.name = "Mod Two", .path = "ModFilesystem/GetActualFileLocation/mod_two"};
+	const Mod mod_three{.name = "Mod Three", .path = "ModFilesystem/GetActualFileLocation/mod_three", .replacedFolders = {"test_fold"}};
 	const commonItems::ModFilesystem mod_filesystem("ModFilesystem/GetActualFileLocation/game_root", {mod_one, mod_two, mod_three});
 
 	const auto file_path = mod_filesystem.GetActualFileLocation("test_folder/test_file.txt");
@@ -87,9 +87,9 @@ TEST(ModFilesystemTests, ReplacePathOnlyBlocksActualPath)
 
 TEST(ModFilesystemTests, ReplacePathOnlyBlocksActualPathWhenReplacePathHasSameLength)
 {
-	const Mod mod_one("Mod One", "ModFilesystem/GetActualFileLocation/mod_one");
-	const Mod mod_two("Mod Two", "ModFilesystem/GetActualFileLocation/mod_two");
-	const Mod mod_three("Mod Three", "ModFilesystem/GetActualFileLocation/mod_three", {}, {"test_fold12"});
+	const Mod mod_one{.name = "Mod One", .path = "ModFilesystem/GetActualFileLocation/mod_one"};
+	const Mod mod_two{.name = "Mod Two", .path = "ModFilesystem/GetActualFileLocation/mod_two"};
+	const Mod mod_three{.name = "Mod Three", .path = "ModFilesystem/GetActualFileLocation/mod_three", .replacedFolders = {"test_fold12"}};
 	const commonItems::ModFilesystem mod_filesystem("ModFilesystem/GetActualFileLocation/game_root", {mod_one, mod_two, mod_three});
 
 	const auto file_path = mod_filesystem.GetActualFileLocation("test_folder/test_file.txt");
@@ -119,7 +119,7 @@ TEST(ModFilesystemTests, FolderCanBeFoundInGameRoot)
 
 TEST(ModFilesystemTests, FolderIsReplacedByMod)
 {
-	const Mod mod_one("Mod One", "ModFilesystem/GetActualFileLocation/mod_one");
+	const Mod mod_one{.name = "Mod One", .path = "ModFilesystem/GetActualFileLocation/mod_one"};
 	const commonItems::ModFilesystem mod_filesystem("ModFilesystem/GetActualFileLocation/game_root", {mod_one});
 
 	const auto file_path = mod_filesystem.GetActualFolderLocation("test_folder/deeper_folder");
@@ -130,8 +130,8 @@ TEST(ModFilesystemTests, FolderIsReplacedByMod)
 
 TEST(ModFilesystemTests, LatestModDeterminesFolder)
 {
-	const Mod mod_one("Mod One", "ModFilesystem/GetActualFileLocation/mod_one");
-	const Mod mod_two("Mod Two", "ModFilesystem/GetActualFileLocation/mod_two");
+	const Mod mod_one{.name = "Mod One", .path = "ModFilesystem/GetActualFileLocation/mod_one"};
+	const Mod mod_two{.name = "Mod Two", .path = "ModFilesystem/GetActualFileLocation/mod_two"};
 	const commonItems::ModFilesystem mod_filesystem("ModFilesystem/GetActualFileLocation/game_root", {mod_one, mod_two});
 
 	const auto file_path = mod_filesystem.GetActualFolderLocation("test_folder/deeper_folder");
@@ -142,9 +142,9 @@ TEST(ModFilesystemTests, LatestModDeterminesFolder)
 
 TEST(ModFilesystemTests, ModDoesNotReplaceFolderIfFolderNotInMod)
 {
-	const Mod mod_one("Mod One", "ModFilesystem/GetActualFileLocation/mod_one");
-	const Mod mod_two("Mod Two", "ModFilesystem/GetActualFileLocation/mod_two");
-	const Mod mod_three("Mod Three", "ModFilesystem/GetActualFileLocation/mod_three");
+	const Mod mod_one{.name = "Mod One", .path = "ModFilesystem/GetActualFileLocation/mod_one"};
+	const Mod mod_two{.name = "Mod Two", .path = "ModFilesystem/GetActualFileLocation/mod_two"};
+	const Mod mod_three{.name = "Mod Three", .path = "ModFilesystem/GetActualFileLocation/mod_three"};
 	const commonItems::ModFilesystem mod_filesystem("ModFilesystem/GetActualFileLocation/game_root", {mod_one, mod_two, mod_three});
 
 	const auto file_path = mod_filesystem.GetActualFolderLocation("test_folder/deeper_folder");
@@ -155,9 +155,9 @@ TEST(ModFilesystemTests, ModDoesNotReplaceFolderIfFolderNotInMod)
 
 TEST(ModFilesystemTests, ReplacePathBlocksEarlierInstancesOfFolder)
 {
-	const Mod mod_one("Mod One", "ModFilesystem/GetActualFileLocation/mod_one");
-	const Mod mod_two("Mod Two", "ModFilesystem/GetActualFileLocation/mod_two");
-	const Mod mod_three("Mod Three", "ModFilesystem/GetActualFileLocation/mod_three", {}, {"test_folder/"});
+	const Mod mod_one{.name = "Mod One", .path = "ModFilesystem/GetActualFileLocation/mod_one"};
+	const Mod mod_two{.name = "Mod Two", .path = "ModFilesystem/GetActualFileLocation/mod_two"};
+	const Mod mod_three{.name = "Mod Three", .path = "ModFilesystem/GetActualFileLocation/mod_three", .replacedFolders = {"test_folder/"}};
 	const commonItems::ModFilesystem mod_filesystem("ModFilesystem/GetActualFileLocation/game_root", {mod_one, mod_two, mod_three});
 
 	const auto file_path = mod_filesystem.GetActualFolderLocation("test_folder/deeper_folder");
@@ -185,7 +185,7 @@ TEST(ModFilesystemTests, FilesInGameRootAreFound)
 
 TEST(ModFilesystemTests, ModFilesAddToAndReplaceGameRootFiles)
 {
-	const Mod mod_one("Mod One", "ModFilesystem/GetActualFileLocation/mod_one");
+	const Mod mod_one{.name = "Mod One", .path = "ModFilesystem/GetActualFileLocation/mod_one"};
 	const commonItems::ModFilesystem mod_filesystem("ModFilesystem/GetActualFileLocation/game_root", {mod_one});
 
 	EXPECT_THAT(mod_filesystem.GetAllFilesInFolder("test_folder"),
@@ -197,8 +197,8 @@ TEST(ModFilesystemTests, ModFilesAddToAndReplaceGameRootFiles)
 
 TEST(ModFilesystemTests, ModFilesAddToAndReplaceEarlierModFiles)
 {
-	const Mod mod_one("Mod One", "ModFilesystem/GetActualFileLocation/mod_one");
-	const Mod mod_two("Mod Two", "ModFilesystem/GetActualFileLocation/mod_two");
+	const Mod mod_one{.name = "Mod One", .path = "ModFilesystem/GetActualFileLocation/mod_one"};
+	const Mod mod_two{.name = "Mod Two", .path = "ModFilesystem/GetActualFileLocation/mod_two"};
 	const commonItems::ModFilesystem mod_filesystem("ModFilesystem/GetActualFileLocation/game_root", {mod_one, mod_two});
 
 	EXPECT_THAT(mod_filesystem.GetAllFilesInFolder("test_folder"),
@@ -211,8 +211,8 @@ TEST(ModFilesystemTests, ModFilesAddToAndReplaceEarlierModFiles)
 
 TEST(ModFilesystemTests, ReplaceFolderKeepsFilesFromBeingFound)
 {
-	const Mod mod_one("Mod One", "ModFilesystem/GetActualFileLocation/mod_one");
-	const Mod mod_two("Mod Two", "ModFilesystem/GetActualFileLocation/mod_two", {}, {"test_folder"});
+	const Mod mod_one{.name = "Mod One", .path = "ModFilesystem/GetActualFileLocation/mod_one"};
+	const Mod mod_two{.name = "Mod Two", .path = "ModFilesystem/GetActualFileLocation/mod_two", .replacedFolders = {"test_folder"}};
 	const commonItems::ModFilesystem mod_filesystem("ModFilesystem/GetActualFileLocation/game_root", {mod_one, mod_two});
 
 	EXPECT_THAT(mod_filesystem.GetAllFilesInFolder("test_folder"),
@@ -241,7 +241,7 @@ TEST(ModFilesystemTests, FoldersInGameRootAreFound)
 
 TEST(ModFilesystemTests, ModFoldersAddToAndReplaceGameRootFolders)
 {
-	const Mod mod_one("Mod One", "ModFilesystem/GetActualFileLocation/mod_one");
+	const Mod mod_one{.name = "Mod One", .path = "ModFilesystem/GetActualFileLocation/mod_one"};
 	const commonItems::ModFilesystem mod_filesystem("ModFilesystem/GetActualFileLocation/game_root", {mod_one});
 
 	EXPECT_THAT(mod_filesystem.GetAllSubfolders("test_folder"),
@@ -253,8 +253,8 @@ TEST(ModFilesystemTests, ModFoldersAddToAndReplaceGameRootFolders)
 
 TEST(ModFilesystemTests, ModFoldersAddToAndReplaceEarlierModFolders)
 {
-	const Mod mod_one("Mod One", "ModFilesystem/GetActualFileLocation/mod_one");
-	const Mod mod_two("Mod Two", "ModFilesystem/GetActualFileLocation/mod_two");
+	const Mod mod_one{.name = "Mod One", .path = "ModFilesystem/GetActualFileLocation/mod_one"};
+	const Mod mod_two{.name = "Mod Two", .path = "ModFilesystem/GetActualFileLocation/mod_two"};
 	const commonItems::ModFilesystem mod_filesystem("ModFilesystem/GetActualFileLocation/game_root", {mod_one, mod_two});
 
 	EXPECT_THAT(mod_filesystem.GetAllSubfolders("test_folder"),
@@ -267,8 +267,8 @@ TEST(ModFilesystemTests, ModFoldersAddToAndReplaceEarlierModFolders)
 
 TEST(ModFilesystemTests, ReplaceFolderKeepsFoldersFromBeingFound)
 {
-	const Mod mod_one("Mod One", "ModFilesystem/GetActualFileLocation/mod_one");
-	const Mod mod_two("Mod Two", "ModFilesystem/GetActualFileLocation/mod_two", {}, {"test_folder"});
+	const Mod mod_one{.name = "Mod One", .path = "ModFilesystem/GetActualFileLocation/mod_one"};
+	const Mod mod_two{.name = "Mod Two", .path = "ModFilesystem/GetActualFileLocation/mod_two", .replacedFolders = {"test_folder"}};
 	const commonItems::ModFilesystem mod_filesystem("ModFilesystem/GetActualFileLocation/game_root", {mod_one, mod_two});
 
 	EXPECT_THAT(mod_filesystem.GetAllSubfolders("test_folder"),
@@ -299,7 +299,7 @@ TEST(ModFilesystemTests, FilesInGameRootAndSubfoldersAreFound)
 
 TEST(ModFilesystemTests, ModFilesAndSubfoldersAddToAndReplaceGameRootFiles)
 {
-	const Mod mod_one("Mod One", "ModFilesystem/GetActualFileLocation/mod_one");
+	const Mod mod_one{.name = "Mod One", .path = "ModFilesystem/GetActualFileLocation/mod_one"};
 	const commonItems::ModFilesystem mod_filesystem("ModFilesystem/GetActualFileLocation/game_root", {mod_one});
 
 	EXPECT_THAT(mod_filesystem.GetAllFilesInFolderRecursive("test_folder"),
@@ -314,8 +314,8 @@ TEST(ModFilesystemTests, ModFilesAndSubfoldersAddToAndReplaceGameRootFiles)
 
 TEST(ModFilesystemTests, ModFilesAndSubfoldersAddToAndReplaceEarlierModFiles)
 {
-	const Mod mod_one("Mod One", "ModFilesystem/GetActualFileLocation/mod_one");
-	const Mod mod_two("Mod Two", "ModFilesystem/GetActualFileLocation/mod_two");
+	const Mod mod_one{.name = "Mod One", .path = "ModFilesystem/GetActualFileLocation/mod_one"};
+	const Mod mod_two{.name = "Mod Two", .path = "ModFilesystem/GetActualFileLocation/mod_two"};
 	const commonItems::ModFilesystem mod_filesystem("ModFilesystem/GetActualFileLocation/game_root", {mod_one, mod_two});
 
 	EXPECT_THAT(mod_filesystem.GetAllFilesInFolderRecursive("test_folder"),
@@ -332,8 +332,8 @@ TEST(ModFilesystemTests, ModFilesAndSubfoldersAddToAndReplaceEarlierModFiles)
 
 TEST(ModFilesystemTests, ReplaceFolderKeepsFilesAndSubfoldersFromBeingFound)
 {
-	const Mod mod_one("Mod One", "ModFilesystem/GetActualFileLocation/mod_one");
-	const Mod mod_two("Mod Two", "ModFilesystem/GetActualFileLocation/mod_two", {}, {"test_folder"});
+	const Mod mod_one{.name = "Mod One", .path = "ModFilesystem/GetActualFileLocation/mod_one"};
+	const Mod mod_two{.name = "Mod Two", .path = "ModFilesystem/GetActualFileLocation/mod_two", .replacedFolders = {"test_folder"}};
 	const commonItems::ModFilesystem mod_filesystem("ModFilesystem/GetActualFileLocation/game_root", {mod_one, mod_two});
 
 	EXPECT_THAT(mod_filesystem.GetAllFilesInFolderRecursive("test_folder"),
@@ -346,8 +346,8 @@ TEST(ModFilesystemTests, ReplaceFolderKeepsFilesAndSubfoldersFromBeingFound)
 
 TEST(ModFilesystemTests, FilesAreFoundEvenWithTrailingSlashInPath)
 {
-	const Mod mod_one("Mod One", "ModFilesystem/GetActualFileLocation/mod_one");
-	const Mod mod_two("Mod Two", "ModFilesystem/GetActualFileLocation/mod_two");
+	const Mod mod_one{.name = "Mod One", .path = "ModFilesystem/GetActualFileLocation/mod_one"};
+	const Mod mod_two{.name = "Mod Two", .path = "ModFilesystem/GetActualFileLocation/mod_two"};
 	const commonItems::ModFilesystem mod_filesystem("ModFilesystem/GetActualFileLocation/game_root", {mod_one, mod_two});
 
 	EXPECT_THAT(mod_filesystem.GetAllFilesInFolderRecursive("test_folder/"),
@@ -363,9 +363,11 @@ TEST(ModFilesystemTests, FilesAreFoundEvenWithTrailingSlashInPath)
 
 TEST(ModFilesystemTests, ReplacePathDeeperThanQueriedPathDoesNotReplace)
 {
-	const Mod mod_one("Mod One", "ModFilesystem/GetActualFileLocation/mod_one");
-	const Mod mod_two("Mod Two", "ModFilesystem/GetActualFileLocation/mod_two");
-	const Mod mod_three("Mod Three", "ModFilesystem/GetActualFileLocation/mod_three", {}, {"test_folder/test_file.txt/deeper_folder"});
+	const Mod mod_one{.name = "Mod One", .path = "ModFilesystem/GetActualFileLocation/mod_one"};
+	const Mod mod_two{.name = "Mod Two", .path = "ModFilesystem/GetActualFileLocation/mod_two"};
+	const Mod mod_three{.name = "Mod Three",
+		 .path = "ModFilesystem/GetActualFileLocation/mod_three",
+		 .replacedFolders = {"test_folder/test_file.txt/deeper_folder"}};
 	const commonItems::ModFilesystem mod_filesystem("ModFilesystem/GetActualFileLocation/game_root", {mod_one, mod_two, mod_three});
 
 	const auto file_path = mod_filesystem.GetActualFileLocation("test_folder/test_file.txt");
@@ -376,9 +378,9 @@ TEST(ModFilesystemTests, ReplacePathDeeperThanQueriedPathDoesNotReplace)
 
 TEST(ModFilesystemTests, ReplacePathMatchesWithTrailingSeparator)
 {
-	const Mod mod_one("Mod One", "ModFilesystem/GetActualFileLocation/mod_one");
-	const Mod mod_two("Mod Two", "ModFilesystem/GetActualFileLocation/mod_two");
-	const Mod mod_three("Mod Three", "ModFilesystem/GetActualFileLocation/mod_three", {}, {"test_folder/"});
+	const Mod mod_one{.name = "Mod One", .path = "ModFilesystem/GetActualFileLocation/mod_one"};
+	const Mod mod_two{.name = "Mod Two", .path = "ModFilesystem/GetActualFileLocation/mod_two"};
+	const Mod mod_three{.name = "Mod Three", .path = "ModFilesystem/GetActualFileLocation/mod_three", .replacedFolders = {"test_folder/"}};
 	const commonItems::ModFilesystem mod_filesystem("ModFilesystem/GetActualFileLocation/game_root", {mod_one, mod_two, mod_three});
 
 	const auto file_path = mod_filesystem.GetActualFileLocation("test_folder/test_file.txt");

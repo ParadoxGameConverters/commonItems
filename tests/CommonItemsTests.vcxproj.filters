@@ -114,6 +114,9 @@
     <ClCompile Include="ModParserTests.cpp">
       <Filter>tests</Filter>
     </ClCompile>
+    <ClCompile Include="ModTests.cpp">
+      <Filter>tests</Filter>
+    </ClCompile>
     <ClCompile Include="ModFilesystemTests.cpp">
       <Filter>tests</Filter>
     </ClCompile>
