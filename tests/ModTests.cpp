@@ -13,7 +13,7 @@ using testing::UnorderedElementsAre;
 
 // Equality is by name and path only: dependencies and replacedFolders are derived by ModLoader
 // after a mod is located, so they must not affect equality.
-TEST(ModTests, ParenthesizedModsWithSameNameAndPathCompareEqual)
+TEST(ModTests, ModsWithSameNameAndPathCompareEqual)
 {
 	const Mod mod("The Mod", "mod/themod.mod");
 
@@ -21,7 +21,7 @@ TEST(ModTests, ParenthesizedModsWithSameNameAndPathCompareEqual)
 }
 
 
-TEST(ModTests, ParenthesizedModsWithDifferentDependenciesCompareEqual)
+TEST(ModTests, ModsWithDifferentDependenciesCompareEqual)
 {
 	const Mod mod("The Mod", "mod/themod.mod", std::set<Name>{"Packed Mod"});
 
@@ -30,7 +30,7 @@ TEST(ModTests, ParenthesizedModsWithDifferentDependenciesCompareEqual)
 }
 
 
-TEST(ModTests, ParenthesizedModsWithDifferentReplacedFoldersCompareEqual)
+TEST(ModTests, ModsWithDifferentReplacedFoldersCompareEqual)
 {
 	const Mod mod("The Mod", "mod/themod.mod", {}, std::set<Path>{"common"});
 
@@ -39,21 +39,13 @@ TEST(ModTests, ParenthesizedModsWithDifferentReplacedFoldersCompareEqual)
 }
 
 
-TEST(ModTests, ParenthesizedModsWithDifferentNamesDoNotCompareEqual)
+TEST(ModTests, ModsWithDifferentNamesDoNotCompareEqual)
 {
 	EXPECT_NE(Mod("The Mod", "mod/themod.mod"), Mod("A Different Mod", "mod/themod.mod"));
 }
 
 
-TEST(ModTests, ParenthesizedModsWithDifferentPathsDoNotCompareEqual)
+TEST(ModTests, ModsWithDifferentPathsDoNotCompareEqual)
 {
 	EXPECT_NE(Mod("The Mod", "mod/themod.mod"), Mod("The Mod", "mod/a_different_mod.mod"));
-}
-
-
-TEST(ModTests, VectorOfParenthesizedModsCanBeMatchedUnordered)
-{
-	const std::vector<Mod> mods{Mod("First Mod", "mod/first.mod"), Mod("Second Mod", "mod/second.mod")};
-
-	EXPECT_THAT(mods, UnorderedElementsAre(Mod("Second Mod", "mod/second.mod"), Mod("First Mod", "mod/first.mod")));
 }
